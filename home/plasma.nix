@@ -1,0 +1,97 @@
+{
+  lib,
+  pkgs,
+  inputs,
+  ...
+}:
+
+let
+  konveyorPkg = inputs.konveyor.packages.${pkgs.stdenv.hostPlatform.system}.konveyor;
+  pluginId = konveyorPkg.passthru.pluginId;
+  telemetryPluginId = konveyorPkg.passthru.telemetryPluginId;
+in
+{
+  imports = [
+    inputs.plasma-manager.homeModules.plasma-manager
+  ];
+
+  xdg.dataFile = {
+    "color-schemes/KonveyorNavy.colors".source = ../dotfiles/color-schemes/KonveyorNavy.colors;
+    "konsole/KonveyorNavy.colorscheme".source = ../dotfiles/konsole/KonveyorNavy.colorscheme;
+    "konsole/Navy.profile".source = ../dotfiles/konsole/Navy.profile;
+    "wallpapers/konveyor-navy.png".source = ../dotfiles/wallpapers/konveyor-navy.png;
+    # Patched desktop containment from Konveyor (hides desktop widgets under windows).
+    "plasma/plasmoids/org.kde.desktopcontainment".source =
+      "${konveyorPkg}/share/konveyor/desktop-containment/org.kde.desktopcontainment";
+  };
+
+  programs.plasma = {
+    enable = true;
+
+    workspace = {
+      colorScheme = "KonveyorNavy";
+      theme = "default";
+      wallpaper = "${../dotfiles/wallpapers/konveyor-navy.png}";
+      windowDecorations = {
+        library = "org.kde.breeze";
+        theme = "Breeze";
+      };
+    };
+
+    panels = [
+      {
+        location = "top";
+        floating = false;
+        height = 32;
+        widgets = [
+          "org.kde.plasma.kickoff"
+          "org.kde.plasma.icontasks"
+          "org.kde.plasma.marginsseparator"
+          "org.kde.plasma.systemtray"
+          "org.kde.plasma.digitalclock"
+        ];
+      }
+    ];
+
+    powerdevil.AC = {
+      dimDisplay = {
+        enable = true;
+        idleTimeout = 900; # 15 minutos
+      };
+      turnOffDisplay = {
+        idleTimeout = 1800; # 30 minutos
+        idleTimeoutWhenLocked = 60; # 1 minuto
+      };
+    };
+
+    kscreenlocker = {
+      autoLock = false;
+      timeout = 0;
+      lockOnResume = false;
+    };
+
+    configFile = {
+      kdeglobals.General = {
+        accentColorFromWallpaper = false;
+        BrowserApplication = "brave-origin.desktop";
+      };
+      breezerc.Windeco.TitleAlignment = "AlignLeft";
+      konsolerc."Desktop Entry".DefaultProfile = "Navy.profile";
+      kwinrc.Plugins = {
+        "konveyor_effectEnabled" = false;
+        "${pluginId}Enabled" = true;
+        "process_monitor_telemetryEnabled" = false;
+        "${telemetryPluginId}Enabled" = false;
+        "shakecursorEnabled" = false;
+      };
+    };
+  };
+
+  # Seed ~/.config/konveyor/config.kdl once so Konveyor's System Settings UI can edit it later.
+  home.activation.konveyorSeedConfig = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+    if [ ! -e "$HOME/.config/konveyor/config.kdl" ]; then
+      run ${pkgs.coreutils}/bin/mkdir -p "$HOME/.config/konveyor"
+      run ${pkgs.coreutils}/bin/install -m 644 ${../dotfiles/konveyor/config.kdl} "$HOME/.config/konveyor/config.kdl"
+    fi
+  '';
+}

@@ -1,0 +1,85 @@
+# Shared by every host: boot, locale, nix, audio, user marco and Home Manager.
+# No credentials or machine-specific access here (those live in hosts/<name>).
+{ lib, pkgs, inputs, ... }:
+
+{
+  imports = [
+    inputs.home-manager.nixosModules.home-manager
+  ];
+
+  boot.loader.systemd-boot = {
+    enable = true;
+    # Editing the kernel cmdline at boot allows `init=/bin/sh` (root without password).
+    editor = false;
+    # Keep the ESP from filling up with old kernels/initrds.
+    configurationLimit = 10;
+  };
+  boot.loader.efi.canTouchEfiVariables = lib.mkDefault true;
+
+  networking.networkmanager.enable = true;
+  networking.firewall.enable = true;
+
+  time.timeZone = "America/Santiago";
+  i18n.defaultLocale = "es_CL.UTF-8";
+  console.keyMap = "es";
+
+  nix.settings = {
+    experimental-features = [
+      "nix-command"
+      "flakes"
+    ];
+    auto-optimise-store = true;
+  };
+
+  # Weekly cleanup of old generations and unreferenced store paths.
+  nix.gc = {
+    automatic = true;
+    dates = "weekly";
+    options = "--delete-older-than 14d";
+  };
+
+  nixpkgs.config.allowUnfree = true;
+
+  zramSwap.enable = true;
+
+  # Audio via PipeWire
+  security.rtkit.enable = true;
+  services.pipewire = {
+    enable = true;
+    alsa.enable = true;
+    alsa.support32Bit = true;
+    pulse.enable = true;
+  };
+
+  programs.fish.enable = true;
+
+  users.users.marco = {
+    isNormalUser = true;
+    # Fixed uid so files on the shared data disks (owned by uid 1000) stay owned by marco.
+    uid = 1000;
+    shell = pkgs.fish;
+    extraGroups = [
+      "wheel"
+      "networkmanager"
+    ];
+  };
+
+  environment.systemPackages = with pkgs; [
+    git
+    vim
+    curl
+    wget
+    ripgrep
+    fd
+    jq
+    btop
+  ];
+
+  home-manager = {
+    useGlobalPkgs = true;
+    useUserPackages = true;
+    backupFileExtension = "hm-backup";
+    extraSpecialArgs = { inherit inputs; };
+    users.marco = import ../home;
+  };
+}
