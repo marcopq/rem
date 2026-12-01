@@ -33,7 +33,14 @@
   programs.nix-index-database.comma.enable = true;
 
   # GitHub CLI, also used by git as credential helper (`gh auth login` once, then `git push` works).
-  programs.git.enable = true;
+  programs.git = {
+    enable = true;
+    # GitHub noreply address, so commits made on any machine are attributed without exposing an email.
+    settings.user = {
+      name = "marcopq";
+      email = "74911221+marcopq@users.noreply.github.com";
+    };
+  };
   programs.gh = {
     enable = true;
     gitCredentialHelper.enable = true;
