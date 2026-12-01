@@ -10,18 +10,17 @@ CachyOS kernel (LTO, x86-64-v3), Home Manager + plasma-manager, Steam with Proto
 ```text
 flake.nix                 mkHost: each output = hostname = folder in hosts/
 modules/                  shared system modules (each host picks which ones it imports)
-  base.nix                  boot, locale, nix + nh, audio, user marco, Home Manager
+  base.nix                  boot, locale, nix, audio, user marco, Home Manager
   cachyos.nix               CachyOS kernel + lantian binary cache + ananicy-cpp
-  plasma.nix                Plasma 6 + plasma-login-manager + Konveyor,
-                            power/screen-locker defaults in /etc/xdg (see below)
+  plasma.nix                Plasma 6 + plasma-login-manager + Konveyor
   gaming.nix                Steam + proton-cachyos + MangoHud
   nvidia.nix                NVIDIA driver (open kernel modules)
   ssh.nix                   OpenSSH, key-only
-home/                     Home Manager for marco (the same on every machine): Plasma, gh, nix-index/comma
+home/                     Home Manager for marco (the same on every machine)
 dotfiles/                 colors, Konsole, Konveyor, wallpaper
 hosts/
   nixos-vm/                 test VM (passwordless sudo, initial password, the VM's key)
-  desktop/                  PC: i5-13400F + RTX 4060 (passwordless sudo while on the provisional SSD, see below)
+  desktop/                  PC: i5-13400F + RTX 4060
     disko.nix                 partitioning (DESTRUCTIVE when installing)
     hardware-configuration.nix
 scripts/vm/               tools for the test VM (not used on the PC)
@@ -30,34 +29,18 @@ scripts/vm/               tools for the test VM (not used on the PC)
 ## Day-to-day use
 
 ```sh
-nh os switch              # build, show the package diff, apply (the flake path is preset)
+nh os switch              # apply changes
 nix flake update          # update inputs; commit flake.lock on its own so it is easy to revert
-nix fmt                   # format every .nix file (nixfmt)
-nix flake check           # evaluate every host and fail on unformatted files; run before committing
+nix flake check           # run before committing
 ```
-
-`nh os switch` is the same as `sudo nixos-rebuild switch --flake ~/nixos-config`. Old generations
-are cleaned weekly by `nh clean`, which always keeps at least the last 5 for rollback.
 
 > Flakes inside a git repo **only see files tracked by git**. If you create a new file,
 > `git add` it before rebuilding (otherwise it fails with "path does not exist").
 
-### Things worth knowing
-
-- **Plasma power and screen locker settings are defaults, not enforced.** They live in
-  `/etc/xdg/powerdevilrc` and `/etc/xdg/kscreenlockerrc` (`modules/plasma.nix`): no suspend on idle,
-  dim after 15 min, screen off after 30, no automatic lock. Anything changed in System Settings is
-  saved to `~/.config` and survives rebuilds. Settings under `programs.plasma` in `home/plasma.nix`
-  (plasma-manager), on the other hand, are rewritten on every rebuild.
-- **Passwordless sudo on the provisional `desktop` install.** `security.sudo.wheelNeedsPassword` is
-  tied to the disk in `hosts/desktop/disko.nix`: while it is the 240 GB SSD, sudo asks for no
-  password (every rebuild prints a warning). Pointing `disko.nix` at the final disk turns the
-  password back on automatically.
-- **Konveyor's config is seeded once.** `dotfiles/konveyor/config.kdl` is copied to
-  `~/.config/konveyor/config.kdl` only if that file does not exist yet; after that, edit
-  `~/.config/konveyor/config.kdl` (it reloads on save) and copy it back to the repo to keep it.
-- **Steam games run under Wayland** (`PROTON_ENABLE_WAYLAND=1` in `modules/gaming.nix`). To use
-  X11 for a single game, set its launch options to `PROTON_ENABLE_WAYLAND=0 %command%`.
+- `programs.plasma` settings (plasma-manager) are rewritten on every rebuild, undoing changes made
+  in System Settings. Use `/etc/xdg` (see `modules/plasma.nix`) for values that should only be defaults.
+- Konveyor's config is edited live in `~/.config/konveyor/config.kdl`; copy it back to
+  `dotfiles/konveyor/` to keep a change in the repo.
 
 ## Installing on the PC (`desktop`)
 
@@ -125,11 +108,8 @@ The file in the repo was written from what Bazzite showed; replace it with what 
 ```sh
 nixos-generate-config --no-filesystems --root /mnt --show-hardware-config \
   > hosts/desktop/hardware-configuration.nix
-git diff             # see what changed (on the first install: the "vmd" module was added)
+git diff             # see what changed; format and commit it after the first boot (Post-installation)
 ```
-
-The generated file is not in nixfmt style. That does not affect the install, but `nix flake check`
-fails until it is formatted, so format and commit it after the first boot (see Post-installation).
 
 ### 6. Install
 
@@ -169,10 +149,8 @@ Once NixOS becomes the main system: set `canTouchEfiVariables = true` in
 
 #### GitHub CLI (`gh`) and `git push`
 
-Home Manager installs `gh` and configures it as git's credential helper for github.com, so
-`git push` works once you are logged in. Do this **in Konsole inside the Plasma session**, not
-over SSH: only there can `gh` reach KWallet and store the token encrypted. Over SSH it falls back
-to plain text in `~/.config/gh/hosts.yml`.
+Log in **in Konsole inside the Plasma session**, not over SSH: only there can `gh` reach KWallet
+and store the token encrypted. Over SSH it falls back to plain text in `~/.config/gh/hosts.yml`.
 
 ```sh
 gh auth login      # GitHub.com → HTTPS → Login with a web browser (open the URL, enter the code)
@@ -181,13 +159,11 @@ cd ~/nixos-config && git push
 ```
 
 If KWallet asks to create a wallet, use the same password as your user account so it unlocks
-automatically at login. No `gh auth setup-git` is needed: Home Manager already set up the
-credential helper.
+automatically at login.
 
 #### Commit the detected hardware
 
-If step 5 changed `hosts/desktop/hardware-configuration.nix`, it is still an uncommitted change in
-`~/nixos-config`. Format it, check and commit it:
+If step 5 changed `hosts/desktop/hardware-configuration.nix`:
 
 ```sh
 cd ~/nixos-config
