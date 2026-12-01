@@ -43,12 +43,30 @@ in
         location = "top";
         floating = false;
         height = 32;
+        # GNOME-like: the clock sits between two expanding spacers, which Plasma centers on the panel.
         widgets = [
           "org.kde.plasma.kickoff"
           "org.kde.plasma.icontasks"
-          "org.kde.plasma.marginsseparator"
+          { panelSpacer.expanding = true; }
+          {
+            digitalClock = {
+              date = {
+                enable = true;
+                format.custom = "ddd d MMM";
+                position = "besideTime";
+              };
+              time.format = "24h";
+              font = {
+                family = "Noto Sans";
+                bold = true;
+                # plasma-manager defaults to weight 50 (Qt5 scale); on Qt6 that renders as Thin.
+                weight = 700;
+                size = 10;
+              };
+            };
+          }
+          { panelSpacer.expanding = true; }
           "org.kde.plasma.systemtray"
-          "org.kde.plasma.digitalclock"
         ];
       }
     ];
