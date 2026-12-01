@@ -1,6 +1,11 @@
 # Shared by every host: boot, locale, nix, audio, user marco and Home Manager.
 # No credentials or machine-specific access here (those live in hosts/<name>).
-{ lib, pkgs, inputs, ... }:
+{
+  lib,
+  pkgs,
+  inputs,
+  ...
+}:
 
 {
   imports = [
@@ -31,12 +36,21 @@
     auto-optimise-store = true;
   };
 
-  # Weekly cleanup of old generations and unreferenced store paths.
-  nix.gc = {
-    automatic = true;
-    dates = "weekly";
-    options = "--delete-older-than 14d";
+  # nh: friendlier nixos-rebuild (`nh os switch` shows a package diff before activating).
+  # Its weekly cleanup replaces nix.gc and always keeps the last 5 generations for rollback,
+  # even after weeks without rebuilding.
+  programs.nh = {
+    enable = true;
+    flake = "/home/marco/nixos-config";
+    clean = {
+      enable = true;
+      dates = "weekly";
+      extraArgs = "--keep-since 14d --keep 5";
+    };
   };
+
+  # Its channel-based database does not work with flakes; nix-index (Home Manager) replaces it.
+  programs.command-not-found.enable = false;
 
   nixpkgs.config.allowUnfree = true;
 

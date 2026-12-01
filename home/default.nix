@@ -1,8 +1,9 @@
-{ pkgs, ... }:
+{ pkgs, inputs, ... }:
 
 {
   imports = [
     ./plasma.nix
+    inputs.nix-index-database.homeModules.nix-index
   ];
 
   home.username = "marco";
@@ -26,4 +27,15 @@
 
   programs.home-manager.enable = true;
   programs.fish.enable = true;
+
+  # Unknown command -> suggests the package that provides it; `, <program>` runs it without installing.
+  programs.nix-index.enable = true;
+  programs.nix-index-database.comma.enable = true;
+
+  # GitHub CLI, also used by git as credential helper (`gh auth login` once, then `git push` works).
+  programs.git.enable = true;
+  programs.gh = {
+    enable = true;
+    gitCredentialHelper.enable = true;
+  };
 }
