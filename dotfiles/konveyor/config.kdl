@@ -405,3 +405,10 @@ audio-beat-threshold 1.4
 // Konveyor experiment: uncomment to hold Meta on its own and fade every other window on that screen, so files can be
 // dragged to and from the desktop. The focused window stays and slides aside when the pointer leaves it.
 // experiments { peek-desktop { on; delay-ms 300; } }
+
+// Steam games (Proton under Wayland) open floating, so they are centered on the
+// current monitor instead of spilling onto the next one, then go fullscreen there.
+window-rule {
+    match app-id=r#"^steam_app_"#
+    open-floating true
+}
