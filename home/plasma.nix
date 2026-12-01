@@ -54,6 +54,8 @@ in
     ];
 
     powerdevil.AC = {
+      # Never suspend on idle (desktop PC; the screen still dims and turns off below).
+      autoSuspend.action = "nothing";
       dimDisplay = {
         enable = true;
         idleTimeout = 900; # 15 minutos
