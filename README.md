@@ -132,6 +132,25 @@ Desde el laptop ya puedes entrar con `ssh marco@<ip>` (solo con tu clave).
 Cuando NixOS pase a ser el sistema principal: poner `canTouchEfiVariables = true` en
 `hosts/desktop/default.nix`, cambiar el `device` de `disko.nix` al disco definitivo y reinstalar.
 
+### 8. Post-installation
+
+#### GitHub CLI (`gh`) and `git push`
+
+Home Manager installs `gh` and configures it as git's credential helper for github.com, so
+`git push` works once you are logged in. Do this **in Konsole inside the Plasma session**, not
+over SSH: only there can `gh` reach KWallet and store the token encrypted. Over SSH it falls back
+to plain text in `~/.config/gh/hosts.yml`.
+
+```sh
+gh auth login      # GitHub.com → HTTPS → Login with a web browser (open the URL, enter the code)
+gh auth status     # must say: Logged in to github.com account <user> (keyring)
+cd ~/nixos-config && git push
+```
+
+If KWallet asks to create a wallet, use the same password as your user account so it unlocks
+automatically at login. No `gh auth setup-git` is needed: Home Manager already set up the
+credential helper.
+
 ## VM de pruebas
 
 - `scripts/vm/create-vm.sh` — crea la VM `nixos-test` (`ssh nixos-vm`).
