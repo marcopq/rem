@@ -1,9 +1,8 @@
 # AGENTS.md
 
 - Write code comments, commit messages and docs in English.
-- Before committing, run `nix fmt` and then `nix flake check`. `modules/` and `home/` are shared by
-  every host; `nix flake check` evaluates all of them.
-- Build with `nh os build` before applying with `nh os switch`.
+- Before committing or applying, run `nixos-build` (`nix fmt`, `nix flake check`, `nh os build`).
+  `modules/` and `home/` are shared by every host; `nix flake check` evaluates all of them.
 - Plasma settings the user may change in System Settings belong in `/etc/xdg` (see
   `modules/plasma.nix`). `programs.plasma` (plasma-manager) rewrites its keys on every rebuild, so
   use it only for values that must be enforced.

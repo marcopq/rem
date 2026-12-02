@@ -1,3 +1,6 @@
 # nix build / nixos-rebuild build outputs
 result
 result-*
+
+# Claude Code per-machine approvals (e.g. MCP servers)
+.claude/settings.local.json

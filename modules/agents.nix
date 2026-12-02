@@ -17,7 +17,8 @@ let
 
   # sudo -A / nh run this; the password goes from a KDE dialog straight to sudo, never through
   # the agent. The dialog shows the command that asked for root.
-  agentAskpass = pkgs.writeShellScript "agent-askpass" ''
+  # Also used by nixos-apply (modules/agent-sandbox.nix).
+  agentAskpass = pkgs.writeShellScriptBin "agent-askpass" ''
     request=$(tr '\0' ' ' < /proc/$PPID/cmdline | cut -c1-400)
     exec ${pkgs.kdePackages.kdialog}/bin/kdialog --title "sudo" --password \
       "A coding agent asks for root:
@@ -81,8 +82,8 @@ let
     # User/project hooks cannot auto-approve what this policy wants asked or blocked.
     allowManagedHooksOnly = true;
     env = {
-      NH_SUDO_ASKPASS = "${agentAskpass}";
-      SUDO_ASKPASS = "${agentAskpass}";
+      NH_SUDO_ASKPASS = lib.getExe agentAskpass;
+      SUDO_ASKPASS = lib.getExe agentAskpass;
     };
     permissions.deny = [
       "Read(~/.ssh/**)"
@@ -109,7 +110,13 @@ in
     extra-trusted-public-keys = [ "niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g=" ];
   };
 
-  environment.systemPackages = [ t3code.desktop ];
+  # The sandbox (modules/agent-sandbox.nix) runs the same T3 server.
+  _module.args.agentT3code = t3code;
+
+  environment.systemPackages = [
+    t3code.desktop
+    agentAskpass
+  ];
 
   # Runtimes that T3 Code downloads itself (e.g. Antigravity) are generic Linux binaries.
   programs.nix-ld.enable = true;
