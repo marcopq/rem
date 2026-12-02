@@ -123,6 +123,12 @@ in
     };
   };
 
+  # Claude Code registers this handler (claude-cli:// links) in mimeapps.list at login;
+  # declared here so Home Manager keeps it.
+  home-manager.users.marco.xdg.mimeApps.defaultApplications."x-scheme-handler/claude-cli" = [
+    "claude-code-url-handler.desktop"
+  ];
+
   # Personal preferences (same as on the MacBook). mutableSettings re-applies these keys on
   # every rebuild but keeps anything else changed from inside Claude Code.
   home-manager.users.marco.programs.claude-code = {

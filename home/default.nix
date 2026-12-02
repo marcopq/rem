@@ -24,6 +24,10 @@
       "x-scheme-handler/unknown" = [ "brave-origin.desktop" ];
     };
   };
+  # Apps (Claude Code, System Settings, ...) rewrite this file when they register a handler;
+  # without force the next activation fails because the backup from last time already exists.
+  # Handlers worth keeping are declared above or in the module that installs the app.
+  xdg.configFile."mimeapps.list".force = true;
 
   programs.home-manager.enable = true;
   programs.fish.enable = true;
