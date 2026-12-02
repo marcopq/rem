@@ -129,6 +129,9 @@ in
     "claude-code-url-handler.desktop"
   ];
 
+  # MCP server for Nix lookups, started by the repo's .mcp.json.
+  home-manager.users.marco.home.packages = [ pkgs.mcp-nixos ];
+
   # Personal preferences (same as on the MacBook). mutableSettings re-applies these keys on
   # every rebuild but keeps anything else changed from inside Claude Code.
   home-manager.users.marco.programs.claude-code = {
