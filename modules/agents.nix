@@ -65,7 +65,12 @@ let
         block "force or delete push"
       has 'gh[[:space:]]+(repo[[:space:]]+(delete|archive|rename)|api[[:space:]].*(-X|--method)[[:space:]]*DELETE|auth[[:space:]]+(token|logout))' &&
         block "dangerous gh command"
-      has 'secret-tool|kwallet-query|kwalletcli' && block "secret store"
+      has 'gh[[:space:]]+auth[[:space:]]+status([[:space:]].*)?[[:space:]](--show-token|-[[:alpha:]]*t)' &&
+        block "dangerous gh command"
+      # CLI tools and the D-Bus names of the keyring, so qdbus/busctl/gdbus/dbus-send/scripts are
+      # caught too. gh and git still reach it internally.
+      has 'secret-tool|kwallet-query|kwalletcli|org\.kde\.kwalletd|org\.freedesktop\.secrets|org\.freedesktop\.Secret' &&
+        block "secret store"
       exit 0
     '';
   };
@@ -81,8 +86,6 @@ let
     };
     permissions.deny = [
       "Read(~/.ssh/**)"
-      "Read(~/.gnupg/**)"
-      "Read(~/.config/gh/**)"
       "Read(~/.local/share/kwalletd/**)"
       "Read(~/.config/BraveSoftware/**)"
     ];
