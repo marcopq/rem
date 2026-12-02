@@ -8,6 +8,14 @@
   services.desktopManager.plasma6.enable = true;
   services.displayManager.plasma-login-manager.enable = true;
 
+  # Plasma reloads its app menu when an applications dir gets a newer mtime. Nix store dirs keep a
+  # fixed mtime, so apps installed by a switch only showed up after restarting plasmashell.
+  # Touching a real applications dir makes it reload (and see the Nix apps) next time it is opened.
+  system.userActivationScripts.plasmaAppMenu = ''
+    mkdir -p "$HOME/.local/share/applications"
+    touch "$HOME/.local/share/applications"
+  '';
+
   services.xserver.xkb = {
     layout = "es";
     variant = "";
