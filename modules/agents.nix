@@ -149,7 +149,10 @@ in
       };
       model = "opus";
       disableClaudeAiConnectors = true;
+      # Plugins enabled on the claude.ai account (e.g. Matt Pocock's skills) are not loaded here.
+      syncClaudeAiPlugins = false;
       skillOverrides = lib.genAttrs [
+        "anthropic-skills:artifact-emulator"
         "anthropic-skills:built-in-browser"
         "anthropic-skills:chrome-browser"
         "anthropic-skills:computer-use"
