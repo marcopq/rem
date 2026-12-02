@@ -36,6 +36,9 @@
 
     # Do NOT set inputs.nixpkgs.follows here so prebuilt binary cache hashes match.
     nix-cachyos-kernel.url = "github:xddxdd/nix-cachyos-kernel/release";
+
+    # Coding agents (T3 Code, Claude Code), updated daily. No follows: keeps numtide's cache hits.
+    llm-agents.url = "github:numtide/llm-agents.nix";
   };
 
   outputs =
