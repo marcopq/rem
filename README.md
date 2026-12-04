@@ -17,7 +17,8 @@ os/                       shared system modules (each host picks which ones it i
   nvidia.nix                NVIDIA driver (open kernel modules)
   ssh.nix                   OpenSSH, key-only
   agents.nix                guardrails for coding agents (askpass, Claude policy, guard hook)
-home/                     Home Manager for marco: only what updates without a password
+  keyd.nix                  key remapping (Caps Lock = Esc/Super, ç = /) (desktop)
+home/                     Home Manager for marco: own settings + apps updated without a password
   default.nix, plasma.nix   every host
   agents.nix                T3 Code + Claude Code (desktop)
   agent-sandbox.nix         sandboxed T3 environment + nixos-apply (desktop)
@@ -45,7 +46,7 @@ nix flake check           # run before committing
 > `git add` it before rebuilding (otherwise it fails with "path does not exist").
 
 - `programs.plasma` settings (plasma-manager) are rewritten on every rebuild, undoing changes made
-  in System Settings. Use `/etc/xdg` (see `os/plasma.nix`) for values that should only be defaults.
+  in System Settings. Use `kdeDefaults` in `home/plasma.nix` for values that should only be defaults.
 - Konveyor's config is edited live in `~/.config/konveyor/config.kdl`; copy it back to
   `dotfiles/konveyor/` to keep a change in the repo.
 

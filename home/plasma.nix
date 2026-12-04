@@ -10,11 +10,51 @@ let
   konveyorPkg = inputs.konveyor.packages.${pkgs.stdenv.hostPlatform.system}.konveyor;
   pluginId = konveyorPkg.passthru.pluginId;
   telemetryPluginId = konveyorPkg.passthru.telemetryPluginId;
+
+  # Defaults for settings the user may change in System Settings. KDE already searches
+  # ~/.nix-profile/etc/xdg (XDG_CONFIG_DIRS), below ~/.config, so a choice made in the GUI wins.
+  kdeDefaults = pkgs.symlinkJoin {
+    name = "kde-defaults";
+    paths = lib.mapAttrsToList (file: text: pkgs.writeTextDir "etc/xdg/${file}" text) {
+      # Power (AC): dim the screen after 15 min, turn it off after 30 (1 min when locked), never suspend.
+      powerdevilrc = ''
+        [AC][Display]
+        DimDisplayWhenIdle=true
+        DimDisplayIdleTimeoutSec=900
+        TurnOffDisplayIdleTimeoutSec=1800
+        TurnOffDisplayIdleTimeoutWhenLockedSec=60
+
+        [AC][SuspendAndShutdown]
+        AutoSuspendAction=0
+      '';
+      # Screen locker: no automatic locking, no lock on resume.
+      kscreenlockerrc = ''
+        [Daemon]
+        Autolock=false
+        Timeout=0
+        LockOnResume=false
+      '';
+      # Mouse side buttons switch tabs (KWin rebinds them to Ctrl+PgDown / Ctrl+PgUp).
+      kcminputrc = ''
+        [ButtonRebinds][Mouse]
+        ExtraButton1=Key,Ctrl+PgDown
+        ExtraButton2=Key,Ctrl+PgUp
+      '';
+      # Start every login with an empty session. On Wayland, restored windows lose
+      # their monitor and land wherever the cursor is.
+      ksmserverrc = ''
+        [General]
+        loginMode=emptySession
+      '';
+    };
+  };
 in
 {
   imports = [
     inputs.plasma-manager.homeModules.plasma-manager
   ];
+
+  home.packages = [ kdeDefaults ];
 
   xdg.dataFile = {
     "color-schemes/KonveyorNavy.colors".source = ../dotfiles/color-schemes/KonveyorNavy.colors;
@@ -79,6 +119,9 @@ in
         accentColorFromWallpaper = false;
         BrowserApplication = "brave-origin.desktop";
       };
+      # Animations at 1/4 of the normal duration. Enforced: the speed slider has no such step
+      # (it jumps from 0.5 to instant), so a GUI change could not be undone there.
+      kdeglobals.KDE.AnimationDurationFactor = 0.25;
       breezerc.Windeco.TitleAlignment = "AlignLeft";
       konsolerc."Desktop Entry".DefaultProfile = "Navy.profile";
       kwinrc.Plugins = {

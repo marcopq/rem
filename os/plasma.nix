@@ -29,41 +29,4 @@
     enable = true;
     enableWidgets = false;
   };
-
-  # KDE reads /etc/xdg as system-wide defaults, below the user's ~/.config.
-  # Settings changed in System Settings are saved to ~/.config and survive rebuilds;
-  # these values only apply where the user has not chosen anything.
-  # Power (AC): dim the screen after 15 min, turn it off after 30 (1 min when locked), never suspend.
-  environment.etc."xdg/powerdevilrc".text = ''
-    [AC][Display]
-    DimDisplayWhenIdle=true
-    DimDisplayIdleTimeoutSec=900
-    TurnOffDisplayIdleTimeoutSec=1800
-    TurnOffDisplayIdleTimeoutWhenLockedSec=60
-
-    [AC][SuspendAndShutdown]
-    AutoSuspendAction=0
-  '';
-
-  # Screen locker: no automatic locking, no lock on resume.
-  environment.etc."xdg/kscreenlockerrc".text = ''
-    [Daemon]
-    Autolock=false
-    Timeout=0
-    LockOnResume=false
-  '';
-
-  # Mouse side buttons switch tabs (KWin rebinds them to Ctrl+PgDown / Ctrl+PgUp).
-  environment.etc."xdg/kcminputrc".text = ''
-    [ButtonRebinds][Mouse]
-    ExtraButton1=Key,Ctrl+PgDown
-    ExtraButton2=Key,Ctrl+PgUp
-  '';
-
-  # Start every login with an empty session. On Wayland, restored windows lose
-  # their monitor and land wherever the cursor is.
-  environment.etc."xdg/ksmserverrc".text = ''
-    [General]
-    loginMode=emptySession
-  '';
 }
