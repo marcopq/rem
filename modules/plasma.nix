@@ -53,6 +53,13 @@
     LockOnResume=false
   '';
 
+  # Mouse side buttons switch tabs (KWin rebinds them to Ctrl+PgDown / Ctrl+PgUp).
+  environment.etc."xdg/kcminputrc".text = ''
+    [ButtonRebinds][Mouse]
+    ExtraButton1=Key,Ctrl+PgDown
+    ExtraButton2=Key,Ctrl+PgUp
+  '';
+
   # Start every login with an empty session. On Wayland, restored windows lose
   # their monitor and land wherever the cursor is.
   environment.etc."xdg/ksmserverrc".text = ''
