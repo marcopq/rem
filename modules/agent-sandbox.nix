@@ -508,6 +508,9 @@ in
     systemd.user.services.agent-sandbox-server = {
       Unit = {
         Description = "T3 Code server inside the agent sandbox";
+        Documentation = [
+          "file://${config.users.users.marco.home}/nixos-config/modules/agent-sandbox.nix"
+        ];
         # Stops together with the proxy, its only user.
         StopWhenUnneeded = true;
       };
