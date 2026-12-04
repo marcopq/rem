@@ -31,9 +31,19 @@ let
   # Prepares the system generation without applying it. Used on the host and in the sandbox.
   nixosBuild = pkgs.writeShellApplication {
     name = "nixos-build";
-    runtimeInputs = [ pkgs.nh ];
+    runtimeInputs = [
+      pkgs.nh
+      pkgs.git
+    ];
     text = ''
       cd "''${NH_FLAKE:-$HOME/nixos-config}"
+      # In the sandbox, origin is the user's repo: say if it moved on since the last pull.
+      if [ -d ${hostRepoInside} ] && git fetch --quiet origin; then
+        n=$(git rev-list --count HEAD..origin/main)
+        if [ "$n" != 0 ]; then
+          echo ">>> Note: the user's main has $n new commit(s); run 'git pull --rebase' to build on them."
+        fi
+      fi
       echo ">>> nix fmt" && nix fmt
       echo ">>> nix flake check" && nix flake check
       echo ">>> nh os build" && nh os build
@@ -119,10 +129,17 @@ let
         echo "Uncommitted changes: commit them first; nixos-apply applies the last commit." >&2
         exit 1
       fi
+      # Put the agent's commits on top of the user's latest main, in case it did not pull.
       git fetch --quiet origin
       if ! git merge-base --is-ancestor origin/main HEAD; then
-        echo "The user's main has new commits: run 'git pull --rebase' first." >&2
-        exit 1
+        if git rebase --quiet origin/main; then
+          echo "Rebased your commits onto the user's new commits in main."
+        else
+          git rebase --abort
+          echo "Your commits conflict with new commits in the user's main:" \
+            "run 'git pull --rebase', resolve the conflicts and nixos-build again." >&2
+          exit 1
+        fi
       fi
 
       # The start job ends when the service does, even if it is killed, so this cannot hang.
