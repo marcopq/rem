@@ -1,15 +1,19 @@
 # "desktop-aislado": a bubblewrap sandbox for coding agents, used as a second T3 Code environment.
-# The agent runs as marco but sees a private $HOME plus ~/nixos-config and ~/Descargas (rw) and
-# ~/.config (ro); no sudo (no_new_privs), filtered D-Bus. Builds go through the shared nix-daemon.
+# The agent runs as marco but sees a private $HOME, ~/Descargas/agente (rw) and ~/.config (ro,
+# minus app data); no sudo (no_new_privs), filtered D-Bus. Builds go through the shared nix-daemon.
+#
+# ~/nixos-config inside is the agent's own clone (in its private $HOME); the user's repo is
+# mounted read-only as its `origin`. Nothing on the host ever runs in a tree the agent can write.
 #
 # T3 connects to 127.0.0.1:3774 (socket activation): the first connection starts the T3 server
 # inside the sandbox, and it stops 10 minutes after the last connection closes.
 # Pair the T3 app once with `t3 pair` run inside the sandbox (port 3775 -> 3774 in the link).
 #
-# Applying a NixOS change from the sandbox: `nixos-apply` starts the user service of the same name
-# (the only systemd call the D-Bus filter lets through). It builds the configuration inside the
-# sandbox, shows the package diff in Konsole and asks the user, then switches with sudo (password
-# in the KDE dialog).
+# Applying a NixOS change: `nixos-apply` (inside) starts the user service of the same name. On the
+# host it copies the agent's last commit into the user's repo as branch `agente` (git bundle),
+# builds exactly that commit in a minimal sandbox and asks the user in a KDE dialog (summary of
+# installed programs, review and edit in Zed). Applying needs the password (KDE dialog); after the
+# switch `main` fast-forwards to `agente`.
 {
   config,
   pkgs,
@@ -18,8 +22,11 @@
 }:
 
 let
+  hostName = config.networking.hostName;
   serverPort = 3775; # inside, behind the socket on 3774
   applyUnitPath = "/org/freedesktop/systemd1/unit/nixos_2dapply_2eservice";
+  hostRepoInside = "/run/host/nixos-config"; # the user's repo, read-only, inside the sandbox
+  agentRepoInBuild = "/run/agent-repo"; # the agent's clone, read-only, inside the build sandbox
 
   # Prepares the system generation without applying it. Used on the host and in the sandbox.
   nixosBuild = pkgs.writeShellApplication {
@@ -40,20 +47,27 @@ let
     You run inside a bubblewrap sandbox on the user's NixOS PC `desktop`, defined in
     `~/nixos-config/modules/agent-sandbox.nix`.
 
-    - `$HOME` is private. The only real user files are `~/nixos-config` and `~/Descargas`
-      (read-write) and `~/.config` (read-only).
+    - `$HOME` is private. `~/nixos-config` is your own clone of the user's config; its `origin` is
+      the user's real repo (read-only, `${hostRepoInside}`).
+    - Other real user files: `~/Descargas/agente` (read-write, to exchange files with the user) and
+      `~/.config` (read-only).
     - There is no root: `sudo` and `nh os switch` cannot work here. Don't try them.
     - Links you open (`xdg-open`) open in the user's browser outside the sandbox.
     - If these limits stop you from finishing a task, tell the user what is blocked and why. Don't
       look for a way around them.
 
-    ## Applying NixOS changes
+    ## Changing the NixOS configuration
 
-    1. Run `nixos-build` (formats, checks and builds the configuration).
-    2. Summarize for the user what changes and why.
-    3. Run `nixos-apply`. The user reviews the package diff in a Konsole window and types the
-       password; the command waits and prints the result. If the user cancels, ask what to change
-       instead of retrying.
+    1. Start with `git pull --rebase`, so you work on the user's latest config.
+    2. Make the change and run `nixos-build` (formats, checks and builds the configuration).
+    3. Commit it. `nixos-apply` only applies committed changes.
+    4. Summarize for the user what changes and why.
+    5. Run `nixos-apply`. The user reviews the change in a KDE dialog, may edit it in Zed, and
+       types the password; the command waits and prints the result. If the user cancels, ask what
+       to change instead of retrying. If it was applied, run `git pull --rebase` (it picks up any
+       edits the user made).
+
+    Pushing to GitHub is done by the user outside the sandbox.
   '';
 
   # Same Claude Code preferences as on the host (programs.claude-code in modules/agents.nix).
@@ -61,20 +75,75 @@ let
     builtins.toJSON config.home-manager.users.marco.programs.claude-code.settings
   );
 
-  # Inside the sandbox: ask the host to apply the configuration and wait for the result.
-  nixosApplyClient = pkgs.writeShellApplication {
-    name = "nixos-apply";
-    runtimeInputs = [
-      pkgs.systemd
-      pkgs.gawk
+  # Inside the sandbox, before the T3 server: apply the host's Claude preferences (keeping keys
+  # changed inside), the sandbox instructions, and clone the repo the first time.
+  # Usage: agent-sandbox-seed <command> [args...]
+  seedSandbox = pkgs.writeShellApplication {
+    name = "agent-sandbox-seed";
+    runtimeInputs = with pkgs; [
+      jq
+      coreutils
+      git
     ];
     text = ''
-      since=$(date '+%Y-%m-%d %H:%M:%S')
-      busctl --user call org.freedesktop.systemd1 ${applyUnitPath} \
-        org.freedesktop.systemd1.Unit Start s replace >/dev/null
-      echo "Waiting for the user to review and approve the change in Konsole..."
-      journalctl --user -u nixos-apply.service --since "$since" -f -o cat |
-        awk '{ print } /^nixos-apply: RESULT=/ { exit }'
+      dir=$HOME/.claude
+      mkdir -p "$dir"
+      [ -s "$dir/settings.json" ] || echo '{}' >"$dir/settings.json"
+      if jq -s '.[0] * .[1]' "$dir/settings.json" ${claudeSettings} >"$dir/settings.json.new"; then
+        mv "$dir/settings.json.new" "$dir/settings.json"
+      else
+        echo "agent-sandbox-seed: invalid ~/.claude/settings.json, left as is" >&2
+      fi
+      install -m 644 ${sandboxInstructions} "$dir/CLAUDE.md"
+
+      # --no-hardlinks: hard-linked objects would let the clone write into the user's repo.
+      if [ ! -e "$HOME/nixos-config/.git" ]; then
+        git clone --quiet --no-hardlinks ${hostRepoInside} "$HOME/nixos-config"
+      fi
+      exec "$@"
+    '';
+  };
+
+  # Inside the sandbox: ask the host to apply the last commit and wait for the result.
+  # Exit status: 0 applied, 1 failed, 2 cancelled by the user.
+  nixosApplyClient = pkgs.writeShellApplication {
+    name = "nixos-apply";
+    runtimeInputs = with pkgs; [
+      systemd
+      git
+      coreutils
+    ];
+    text = ''
+      cd "$HOME/nixos-config"
+      if [ -n "$(git status --porcelain)" ]; then
+        echo "Uncommitted changes: commit them first; nixos-apply applies the last commit." >&2
+        exit 1
+      fi
+      git fetch --quiet origin
+      if ! git merge-base --is-ancestor origin/main HEAD; then
+        echo "The user's main has new commits: run 'git pull --rebase' first." >&2
+        exit 1
+      fi
+
+      # The start job ends when the service does, even if it is killed, so this cannot hang.
+      # (The unit's own properties are lost when systemd unloads it after a successful run.)
+      since=$(date +%s)
+      job=$(busctl --user call org.freedesktop.systemd1 ${applyUnitPath} \
+        org.freedesktop.systemd1.Unit Start s replace | cut -d'"' -f2)
+      echo "Waiting for the user to review and approve the change..."
+      while busctl --user get-property org.freedesktop.systemd1 "$job" \
+        org.freedesktop.systemd1.Job State >/dev/null 2>&1; do
+        sleep 2
+      done
+      sleep 1 # let the journal catch up
+
+      output=$(journalctl --user -q -o cat SYSLOG_IDENTIFIER=nixos-apply-ui --since "@$since" || true)
+      grep -v '^RESULT=' <<<"$output" || true
+      case "$(grep '^RESULT=' <<<"$output" | tail -n 1)" in
+        RESULT=applied) echo "Applied." ;;
+        RESULT=cancelled) echo "The user cancelled." && exit 2 ;;
+        *) echo "Failed (details above)." && exit 1 ;;
+      esac
     '';
   };
 
@@ -83,11 +152,14 @@ let
     paths = [
       nixosBuild
       nixosApplyClient
+      seedSandbox
       agentT3code
     ];
   };
 
-  # Runs a command inside the sandbox: agent-sandbox <command> [args...]
+  # Runs a command inside the sandbox: agent-sandbox [--build] <command> [args...]
+  # --build: minimal sandbox used by nixos-apply on the host: no D-Bus, display or GPU, an empty
+  # $HOME (plus a build cache), the user's repo and the agent's clone read-only.
   agentSandbox = pkgs.writeShellApplication {
     name = "agent-sandbox";
     runtimeInputs = with pkgs; [
@@ -99,23 +171,6 @@ let
       U=$HOME
       R=''${XDG_RUNTIME_DIR:?}
       SBX_HOME=$U/.local/share/agent-sandbox/home
-      mkdir -p "$SBX_HOME" "$R/agent-sandbox"
-      bus="$R/agent-sandbox/bus-$$"
-
-      # Filtered session bus. Calls are allowed one method at a time.
-      xdg-dbus-proxy "''${DBUS_SESSION_BUS_ADDRESS:-unix:path=$R/bus}" "$bus" --filter \
-        --talk=org.kde.KWin \
-        --talk=org.kde.KWin.ScreenShot2 \
-        --talk=org.kde.plasmashell \
-        --talk=org.freedesktop.Notifications \
-        --call='org.freedesktop.systemd1=org.freedesktop.systemd1.Unit.Start@${applyUnitPath}' \
-        --call='org.freedesktop.portal.Desktop=org.freedesktop.portal.OpenURI.OpenURI@/org/freedesktop/portal/desktop' \
-        --call='org.freedesktop.portal.Desktop=org.freedesktop.DBus.Introspectable.Introspect@/org/freedesktop/portal/desktop' \
-        --own=org.kde.spectacle \
-        --own='org.kde.spectacle.*' &
-      proxy_pid=$!
-      trap 'kill $proxy_pid 2>/dev/null; rm -f "$bus"' EXIT
-      for _ in $(seq 50); do [ -S "$bus" ] && break; sleep 0.1; done
 
       args=(
         --unshare-all --share-net --die-with-parent
@@ -125,8 +180,50 @@ let
         --ro-bind /nix/var/nix/profiles /nix/var/nix/profiles
         --symlink /nix/var/nix/profiles/system /run/current-system
         --ro-bind /etc /etc
-        --ro-bind /sys /sys
         --ro-bind /bin /bin --ro-bind /usr /usr --ro-bind /lib64 /lib64
+        --clearenv
+        --setenv HOME "$U" --setenv USER "$USER" --setenv LOGNAME "$USER"
+        --setenv NIX_REMOTE daemon
+        --setenv LANG "''${LANG:-C.UTF-8}"
+      )
+
+      if [ "''${1:-}" = --build ]; then
+        shift
+        mkdir -p "$U/.cache/nixos-apply"
+        args+=(
+          --new-session
+          --tmpfs "$U"
+          --bind "$U/.cache/nixos-apply" "$U/.cache"
+          --ro-bind "$U/nixos-config" "$U/nixos-config"
+          --ro-bind-try "$SBX_HOME/nixos-config" ${agentRepoInBuild}
+          --setenv PATH "${pkgs.git}/bin:/run/current-system/sw/bin"
+          --chdir /
+        )
+        exec bwrap "''${args[@]}" "$@"
+      fi
+
+      mkdir -p "$SBX_HOME" "$R/agent-sandbox" "$U/Descargas/agente"
+      bus="$R/agent-sandbox/bus-$$"
+
+      # Filtered session bus, one method at a time. No --talk: talking to a name opens every
+      # object of the process that owns it (e.g. KWin and plasmashell scripting).
+      xdg-dbus-proxy "''${DBUS_SESSION_BUS_ADDRESS:-unix:path=$R/bus}" "$bus" --filter \
+        --call='org.kde.KWin.ScreenShot2=org.kde.KWin.ScreenShot2.*@/org/kde/KWin/ScreenShot2' \
+        --call='org.kde.KWin.ScreenShot2=org.freedesktop.DBus.Properties.Get@/org/kde/KWin/ScreenShot2' \
+        --call='org.kde.KWin.ScreenShot2=org.freedesktop.DBus.Introspectable.Introspect@/org/kde/KWin/ScreenShot2' \
+        --call='org.freedesktop.Notifications=org.freedesktop.Notifications.*@/org/freedesktop/Notifications' \
+        --call='org.freedesktop.systemd1=org.freedesktop.systemd1.Unit.Start@${applyUnitPath}' \
+        --call='org.freedesktop.systemd1=org.freedesktop.DBus.Properties.Get@/org/freedesktop/systemd1/job/*' \
+        --call='org.freedesktop.portal.Desktop=org.freedesktop.portal.OpenURI.OpenURI@/org/freedesktop/portal/desktop' \
+        --call='org.freedesktop.portal.Desktop=org.freedesktop.DBus.Introspectable.Introspect@/org/freedesktop/portal/desktop' \
+        --own=org.kde.spectacle \
+        --own='org.kde.spectacle.*' &
+      proxy_pid=$!
+      trap 'kill $proxy_pid 2>/dev/null; rm -f "$bus"' EXIT
+      for _ in $(seq 50); do [ -S "$bus" ] && break; sleep 0.1; done
+
+      args+=(
+        --ro-bind /sys /sys
         --ro-bind-try /run/opengl-driver /run/opengl-driver
         --ro-bind-try /run/opengl-driver-32 /run/opengl-driver-32
         --ro-bind /var/log/journal /var/log/journal
@@ -134,127 +231,220 @@ let
       )
       for d in /dev/nvidia*; do args+=(--dev-bind "$d" "$d"); done
       args+=(
-        # Home: private dir, plus the repo and Descargas (rw) and ~/.config (ro, Brave hidden).
+        # Home: private dir with the agent's clone, the user's repo as its origin (ro), the
+        # exchange folder (rw) and ~/.config (ro).
         --bind "$SBX_HOME" "$U"
-        --bind "$U/nixos-config" "$U/nixos-config"
-        --bind "$U/Descargas" "$U/Descargas"
+        --ro-bind "$U/nixos-config" ${hostRepoInside}
+        --bind "$U/Descargas/agente" "$U/Descargas/agente"
         --ro-bind "$U/.config" "$U/.config"
-        --tmpfs "$U/.config/BraveSoftware"
+      )
+      # App data in ~/.config the agent has no use for (cookies, T3 Desktop's backend state).
+      for d in BraveSoftware t3code-v2 t3code-backend-recovery akonadi; do
+        if [ -d "$U/.config/$d" ]; then args+=(--tmpfs "$U/.config/$d"); fi
+      done
+      args+=(
         # Runtime dir: only Wayland, PipeWire and the filtered bus.
         --tmpfs "$R" --chmod 0700 "$R"
         --ro-bind-try "$R/''${WAYLAND_DISPLAY:-wayland-0}" "$R/''${WAYLAND_DISPLAY:-wayland-0}"
         --ro-bind-try "$R/pipewire-0" "$R/pipewire-0"
         --ro-bind-try "$R/pulse" "$R/pulse"
         --ro-bind "$bus" "$R/bus"
-        --clearenv
-        --setenv HOME "$U" --setenv USER "$USER" --setenv LOGNAME "$USER"
         --setenv PATH "${sandboxBin}/bin:/etc/profiles/per-user/$USER/bin:/run/current-system/sw/bin"
         --setenv XDG_RUNTIME_DIR "$R"
         --setenv WAYLAND_DISPLAY "''${WAYLAND_DISPLAY:-wayland-0}"
         --setenv XDG_SESSION_TYPE wayland --setenv QT_QPA_PLATFORM wayland
         --setenv DBUS_SESSION_BUS_ADDRESS "unix:path=$R/bus"
         --setenv NIXOS_XDG_OPEN_USE_PORTAL 1
-        --setenv NIX_REMOTE daemon
         --setenv NIX_PATH "''${NIX_PATH:-nixpkgs=flake:nixpkgs}"
         --setenv NH_FLAKE "$U/nixos-config"
         --setenv T3CODE_ENVIRONMENT_LABEL desktop-aislado
-        --setenv LANG "''${LANG:-C.UTF-8}"
         --setenv TERM "''${TERM:-xterm-256color}"
-        --chdir "$U/nixos-config"
+        --chdir "$U"
       )
       bwrap "''${args[@]}" "$@"
     '';
   };
 
-  # Before the server starts: apply the host's Claude preferences (keeping keys changed inside)
-  # and the sandbox instructions.
-  seedSandbox = pkgs.writeShellApplication {
-    name = "agent-sandbox-seed";
-    runtimeInputs = [
-      pkgs.jq
-      pkgs.coreutils
-    ];
-    text = ''
-      dir=$HOME/.local/share/agent-sandbox/home/.claude
-      mkdir -p "$dir"
-      [ -s "$dir/settings.json" ] || echo '{}' >"$dir/settings.json"
-      jq -s '.[0] * .[1]' "$dir/settings.json" ${claudeSettings} >"$dir/settings.json.new"
-      mv "$dir/settings.json.new" "$dir/settings.json"
-      install -m 644 ${sandboxInstructions} "$dir/CLAUDE.md"
-    '';
-  };
+  # Root part of nixos-apply: activate a system generation, detached from the dialog.
+  applySwitch = pkgs.writeShellScript "nixos-apply-switch" ''
+    ${config.nix.package}/bin/nix-env -p /nix/var/nix/profiles/system --set "$1" &&
+      exec "$1"/bin/switch-to-configuration switch
+  '';
 
-  # Host side of nixos-apply, shown in Konsole: build in the sandbox, show the diff, ask, switch.
+  # Host side of nixos-apply (user service, KDE dialogs). Ends with a RESULT= line in the journal,
+  # where the client reads it together with the rest of the output.
   applyUi = pkgs.writeShellApplication {
     name = "nixos-apply-ui";
+    excludeShellChecks = [ "SC2024" ]; # the log is the user's, written by the user
     runtimeInputs = with pkgs; [
       git
       coreutils
+      gnused
+      gnugrep
+      gawk
       systemd
+      config.nix.package
+      kdePackages.kdialog
     ];
     text = ''
-      result_file=$1
       repo=$HOME/nixos-config
-      echo cancelled >"$result_file"
+      state=$HOME/.local/state/nixos-apply
+      wt=$state/review # the user's review checkout (git worktree of the user's repo)
+      log=$state/log
+      title="Cambios del agente"
+      toplevel="nixosConfigurations.${hostName}.config.system.build.toplevel"
+      mkdir -p "$state"
+      : >"$log"
 
-      echo "Building the configuration inside the sandbox..."
-      # Same package diff as nixos-build; the generation shown is the one that gets applied.
-      if ! ${agentSandbox}/bin/agent-sandbox nh os build --out-link "$repo/result"; then
-        echo failed >"$result_file"
-        read -rp "Build failed. Press Enter to close." _
+      # Progress as a short notification (kdialog --progressbar exits with an error on Plasma 6).
+      busy() { kdialog --title "$title" --passivepopup "$1" 10 >/dev/null 2>&1 & }
+      # Text from the agent's commits and the build: no control characters (terminal escapes).
+      clean() { LC_ALL=C tr -d '\000-\010\013-\037\177'; }
+      html() { clean | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g'; }
+      fail() {
+        details=$(tail -n 40 "$log" | clean)
+        printf '%s\n%s\n' "$1" "$details"
+        echo "RESULT=failed"
+        kdialog --title "$title" --detailederror "$1" "$details" || true
         exit 1
-      fi
-      out=$(readlink -f "$repo/result")
-      case "$out" in
-        /nix/store/*-nixos-system-*) ;;
-        *) echo failed >"$result_file"; read -rp "Unexpected build output. Press Enter." _; exit 1 ;;
-      esac
+      }
+      cleanup() {
+        git -C "$repo" worktree remove --force "$wt" 2>/dev/null || true
+        rm -f "$state/agente.bundle"
+      }
+      trap cleanup EXIT
 
-      echo
-      echo "Uncommitted changes in ~/nixos-config:"
-      git -C "$repo" --no-pager diff --stat HEAD
+      # Installed programs of a system generation: systemPackages and Home Manager packages,
+      # as "name version" lines.
+      programs() {
+        {
+          nix-store -q --references "$(readlink -f "$1/sw")"
+          nix-store -qR "$1" | grep -E -- '-home-manager-path$' | xargs -r nix-store -q --references
+        } | sed -E 's|^/nix/store/[a-z0-9]{32}-||' | awk '
+          { name = $0; ver = ""
+            if (match($0, /-[0-9]/)) { name = substr($0, 1, RSTART - 1); ver = substr($0, RSTART + 1) }
+            sub(/-(bin|out|man|dev|lib|doc|info|data)$/, "", ver)
+            print name, ver }' | sort -u
+      }
+      # Added, removed and changed programs between two generations, at most 15 lines.
+      program_changes() {
+        awk '
+          NR == FNR { old[$1] = $2; next }
+          { new[$1] = $2 }
+          END {
+            for (p in new) if (!(p in old)) print "+ " p " " new[p]
+            for (p in old) if (!(p in new)) print "− " p " " old[p]
+            for (p in new) if ((p in old) && old[p] != new[p]) print "↻ " p " " old[p] " → " new[p]
+          }' <(programs "$1") <(programs "$2") | sort -k2 | awk '
+          NR <= 15 { print } END { if (NR > 15) print "… y " NR - 15 " más" }'
+      }
 
+      build() {
+        sha=$(git -C "$repo" rev-parse agente)
+        busy "Construyendo los cambios del agente…"
+        out=$(${agentSandbox}/bin/agent-sandbox --build nix build --no-link --print-out-paths \
+          "git+file://$repo?rev=$sha#$toplevel" 2>>"$log" | tail -n 1) ||
+          fail "La configuración del agente no se pudo construir."
+        [[ "$out" =~ ^/nix/store/[a-z0-9]{32}-nixos-system-[^/]+$ ]] ||
+          fail "La construcción no devolvió una generación del sistema."
+      }
+
+      summary() {
+        local commits files changes sensitive kernel_old kernel_new
+        commits=$(git -C "$repo" log --format=%s main..agente | head -n 8 | cut -c1-100 | html)
+        files=$(git -C "$repo" diff --name-only main agente)
+        changes=$(program_changes /run/current-system "$out" | html)
+        sensitive=$(grep -E '^(\.mcp\.json|\.claude/|\.zed/|AGENTS\.md|CLAUDE\.md)' <<<"$files" | html || true)
+        kernel_old=$(basename "$(dirname "$(readlink -f /run/current-system/kernel)")" | cut -d- -f2-)
+        kernel_new=$(basename "$(dirname "$(readlink -f "$out/kernel")")" | cut -d- -f2-)
+
+        text="<html>$1"
+        text+="<b>Commits:</b><br>''${commits:-(ninguno nuevo)}<br><br>"
+        text+="<b>Archivos cambiados:</b> $(grep -c . <<<"$files" || true)<br><br>"
+        text+="<b>Programas:</b><br>''${changes:-Sin cambios de programas.}<br>"
+        if [ "$kernel_old" != "$kernel_new" ]; then
+          text+="<br><b>Kernel:</b> ''${kernel_old#*-} → ''${kernel_new#*-}<br>"
+        fi
+        if [ -n "$sensitive" ]; then
+          text+="<br><font color=red><b>⚠ Cambia la configuración de agentes o de Zed:</b><br>$sensitive</font><br>"
+        fi
+        text="''${text//$'\n'/<br>}</html>"
+      }
+
+      # Bring the agent's last commit into the user's repo (data only, through a bundle).
+      busy "Preparando los cambios del agente…"
+      ${agentSandbox}/bin/agent-sandbox --build \
+        git -C ${agentRepoInBuild} bundle create - HEAD >"$state/agente.bundle" 2>>"$log" ||
+        fail "No se pudo leer el repo del agente."
+      git -C "$repo" -c transfer.fsckObjects=true fetch --quiet --no-tags --no-write-fetch-head \
+        "$state/agente.bundle" +HEAD:refs/heads/agente 2>>"$log" ||
+        fail "No se pudieron traer los cambios del agente."
+      git -C "$repo" merge-base --is-ancestor main agente ||
+        fail "El agente no partió de tu main actual: tiene que hacer 'git pull --rebase'."
+
+      # Review checkout: main plus the agent's changes, uncommitted, so Zed shows them as changes.
+      git -C "$repo" worktree remove --force "$wt" 2>/dev/null || true
+      git -C "$repo" worktree prune
+      git -C "$repo" worktree add --quiet --detach "$wt" main 2>>"$log"
+      git -C "$wt" restore --source=agente --worktree -- .
+
+      build
+      summary ""
       while true; do
-        echo
-        read -rn1 -p "[a] Apply   [z] Review in Zed   [c] Cancel: " choice
-        echo
+        choice=0
+        # The default button (Enter) only opens Zed; applying needs a click on "Aplicar".
+        kdialog --title "$title" --yes-label "Revisar en Zed" --no-label "Aplicar" \
+          --cancel-label "Cancelar" --yesnocancel "$text" || choice=$?
         case "$choice" in
-          a | A)
-            # One sudo call, so the password dialog shows the whole command.
-            if sudo -A ${pkgs.bash}/bin/bash -c \
-              '${config.nix.package}/bin/nix-env -p /nix/var/nix/profiles/system --set "$1" && "$1"/bin/switch-to-configuration switch' \
-              nixos-apply "$out"; then
-              echo applied >"$result_file"
-            else
-              echo failed >"$result_file"
+          1)
+            # Edits made in Zed become a commit on top of the agent's, then rebuild and ask again.
+            git -C "$wt" add -A
+            tree=$(git -C "$wt" write-tree)
+            if [ "$tree" != "$(git -C "$repo" rev-parse 'agente^{tree}')" ]; then
+              edit=$(git -C "$repo" commit-tree "$tree" -p agente -m "Edits made while reviewing the agent's change")
+              git -C "$repo" update-ref refs/heads/agente "$edit"
+              build
+              summary "<i>Incluye tus cambios hechos en Zed.</i><br><br>"
+              continue
             fi
-            read -rp "Done. Press Enter to close." _
+            break
+            ;;
+          0)
+            # Project settings in .zed/ can make Zed run commands: then show only the diff.
+            if git -C "$repo" diff --name-only main agente | grep -q '^\.zed/'; then
+              git -C "$repo" diff main agente >"$state/cambios.diff"
+              target=$state/cambios.diff
+            else
+              target=$wt
+            fi
+            # Own scope: processes left in this service are killed when it ends.
+            systemd-run --user --scope --collect --quiet \
+              ${pkgs.zed-editor}/bin/zeditor "$target" >/dev/null 2>&1 || true
+            ;;
+          *)
+            echo "RESULT=cancelled"
             exit 0
             ;;
-          # Own scope: processes left in this service are killed when it ends. Without
-          # --foreground, zeditor reuses a running Zed instead of refusing to start.
-          z | Z)
-            systemd-run --user --scope --collect --quiet \
-              ${pkgs.zed-editor}/bin/zeditor "$repo" >/dev/null 2>&1 || true
-            ;;
-          c | C) exit 0 ;;
         esac
       done
-    '';
-  };
 
-  applyService = pkgs.writeShellApplication {
-    name = "nixos-apply-service";
-    runtimeInputs = [
-      pkgs.kdePackages.konsole
-      pkgs.coreutils
-    ];
-    text = ''
-      result_file=$(mktemp)
-      trap 'rm -f "$result_file"' EXIT
-      echo "nixos-apply: waiting for the user in Konsole"
-      konsole --separate -e ${applyUi}/bin/nixos-apply-ui "$result_file" || true
-      echo "nixos-apply: RESULT=$(cat "$result_file")"
+      # systemd-run: the switch keeps running even if this service or the session goes away.
+      busy "Aplicando la configuración…"
+      /run/wrappers/bin/sudo -A ${pkgs.systemd}/bin/systemd-run --collect --quiet --pipe --wait --service-type=exec \
+        --unit=nixos-apply-switch ${applySwitch} "$out" >>"$log" 2>&1 ||
+        fail "No se pudo aplicar la configuración."
+
+      echo "Applied $(git -C "$repo" rev-parse --short agente): $out"
+      echo "RESULT=applied"
+
+      # main follows what is now running. The checkout only moves if it is on main.
+      if [ "$(git -C "$repo" symbolic-ref --short -q HEAD)" != main ]; then
+        git -C "$repo" update-ref refs/heads/main agente
+      elif ! git -C "$repo" merge --ff-only --quiet agente 2>>"$log"; then
+        kdialog --title "$title" --sorry "Aplicado, pero no pude avanzar main a 'agente' (¿cambios sin commitear en ~/nixos-config?)." || true
+        exit 0
+      fi
+      kdialog --title "$title" --passivepopup "Configuración aplicada." 5 || true
     '';
   };
 in
@@ -286,8 +476,7 @@ in
     # Stops together with the proxy, its only user.
     unitConfig.StopWhenUnneeded = true;
     serviceConfig = {
-      ExecStartPre = "${seedSandbox}/bin/agent-sandbox-seed";
-      ExecStart = "${agentSandbox}/bin/agent-sandbox t3 serve --host 127.0.0.1 --port ${toString serverPort} --no-browser";
+      ExecStart = "${agentSandbox}/bin/agent-sandbox agent-sandbox-seed t3 serve --host 127.0.0.1 --port ${toString serverPort} --no-browser";
       # Ready once the port accepts connections, so the proxy's first connection succeeds.
       ExecStartPost = "${pkgs.bash}/bin/bash -c 'for i in $(seq 300); do (exec 3<>/dev/tcp/127.0.0.1/${toString serverPort}) 2>/dev/null && exit 0; sleep 0.2; done; exit 1'";
       # The server prints pairing details on stdout; keep them out of the journal.
@@ -296,14 +485,13 @@ in
   };
 
   systemd.user.services.nixos-apply = {
-    description = "Build ~/nixos-config in the sandbox and switch to it after the user approves";
+    description = "Review the agent's last commit and switch to it after the user approves";
     # The switch it runs may change this unit; restarting it would kill the run in progress.
     restartIfChanged = false;
-    path = [ "/run/wrappers" ]; # sudo
     environment.SUDO_ASKPASS = "/run/current-system/sw/bin/agent-askpass"; # modules/agents.nix
     serviceConfig = {
       Type = "oneshot";
-      ExecStart = "${applyService}/bin/nixos-apply-service";
+      ExecStart = "${applyUi}/bin/nixos-apply-ui";
       TimeoutStartSec = "1h";
     };
   };
