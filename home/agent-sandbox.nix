@@ -76,7 +76,7 @@ let
 
     ## Changing the NixOS configuration
 
-    Changes in `modules/` are applied to the system (root), changes in `home/` with Home Manager.
+    Changes in `os/` are applied to the system (root), changes in `home/` with Home Manager.
 
     1. Start with `git pull --rebase`, so you work on the user's latest config.
     2. Make the change and run `nixos-build` (formats, checks and builds the configuration).
@@ -417,7 +417,7 @@ let
         local commits files sensitive kernel_old kernel_new home_old changes
         commits=$(git -C "$repo" log --format=%s main..agente | head -n 8 | cut -c1-100 | html)
         files=$(git -C "$repo" diff --name-only main agente)
-        sensitive=$(grep -E '^(\.mcp\.json|\.claude/|\.zed/|AGENTS\.md|CLAUDE\.md|home/agent-sandbox\.nix|home/agents\.nix|modules/agents\.nix)' <<<"$files" | html || true)
+        sensitive=$(grep -E '^(\.mcp\.json|\.claude/|\.zed/|AGENTS\.md|CLAUDE\.md|home/agent-sandbox\.nix|home/agents\.nix|os/agents\.nix)' <<<"$files" | html || true)
         home_old=$(readlink -f "$home_current" || true)
 
         text="<html>$1"

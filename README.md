@@ -9,7 +9,7 @@ CachyOS kernel (LTO, x86-64-v3), standalone Home Manager + plasma-manager, Steam
 
 ```text
 flake.nix                 mkHost / mkHome: output = hostname (marco@hostname for Home Manager)
-modules/                  shared system modules (each host picks which ones it imports)
+os/                       shared system modules (each host picks which ones it imports)
   base.nix                  boot, locale, nix, audio, user marco, git + gh
   cachyos.nix               CachyOS kernel + lantian binary cache + ananicy-cpp
   plasma.nix                Plasma 6 + plasma-login-manager + Konveyor
@@ -34,7 +34,7 @@ scripts/vm/               tools for the test VM (not used on the PC)
 ## Day-to-day use
 
 ```sh
-nh os switch              # apply modules/ changes (system, asks for the password)
+nh os switch              # apply os/ changes (system, asks for the password)
 nh home switch            # apply home/ changes (no password)
 nix flake update          # update inputs, then nh os switch + nh home switch; commit flake.lock on
                           # its own so it is easy to revert
@@ -45,7 +45,7 @@ nix flake check           # run before committing
 > `git add` it before rebuilding (otherwise it fails with "path does not exist").
 
 - `programs.plasma` settings (plasma-manager) are rewritten on every rebuild, undoing changes made
-  in System Settings. Use `/etc/xdg` (see `modules/plasma.nix`) for values that should only be defaults.
+  in System Settings. Use `/etc/xdg` (see `os/plasma.nix`) for values that should only be defaults.
 - Konveyor's config is edited live in `~/.config/konveyor/config.kdl`; copy it back to
   `dotfiles/konveyor/` to keep a change in the repo.
 

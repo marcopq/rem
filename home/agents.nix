@@ -1,6 +1,6 @@
 # Coding agents, the parts that update without a password: T3 Code + Claude Code from
 # numtide/llm-agents.nix and Claude's personal preferences. The guardrails (managed policy,
-# askpass, guard hook) are root-owned in modules/agents.nix.
+# askpass, guard hook) are root-owned in os/agents.nix.
 {
   lib,
   pkgs,

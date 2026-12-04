@@ -99,7 +99,7 @@ in
     fi
   '';
 
-  # Same app menu refresh as modules/plasma.nix does on `nh os switch`, for apps installed here.
+  # Same app menu refresh as os/plasma.nix does on `nh os switch`, for apps installed here.
   home.activation.plasmaAppMenu = lib.hm.dag.entryAfter [ "installPackages" ] ''
     run ${pkgs.coreutils}/bin/mkdir -p "$HOME/.local/share/applications"
     run ${pkgs.coreutils}/bin/touch "$HOME/.local/share/applications"
