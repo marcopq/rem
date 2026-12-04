@@ -77,6 +77,10 @@ let
        types the password; the command waits and prints the result. If the user cancels, ask what
        to change instead of retrying. If it was applied, run `git pull --rebase` (it picks up any
        edits the user made).
+    6. Applying restarts this sandbox's server when the change touches the sandbox (often: a new
+       Claude Code), which interrupts your turn. If `nixos-apply` was interrupted, don't run it
+       again: read its result with
+       `journalctl --user -q -o cat SYSLOG_IDENTIFIER=nixos-apply-ui --since -1h`.
 
     Pushing to GitHub is done by the user outside the sandbox.
   '';
@@ -469,7 +473,6 @@ let
         esac
       done
 
-      busy "Aplicando la configuración…"
       /run/wrappers/bin/sudo -A ${applySwitch} "$out" >>"$log" 2>&1 ||
         fail "No se pudo aplicar la configuración."
 
