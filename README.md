@@ -3,34 +3,41 @@
 # nixos-config
 
 Declarative NixOS configuration (`nixos-unstable`) with flakes: Plasma 6 + Konveyor (tiling),
-CachyOS kernel (LTO, x86-64-v3), Home Manager + plasma-manager, Steam with Proton-CachyOS.
+CachyOS kernel (LTO, x86-64-v3), standalone Home Manager + plasma-manager, Steam with Proton-CachyOS.
 
 ## Structure
 
 ```text
-flake.nix                 mkHost: each output = hostname = folder in hosts/
+flake.nix                 mkHost / mkHome: output = hostname (marco@hostname for Home Manager)
 modules/                  shared system modules (each host picks which ones it imports)
-  base.nix                  boot, locale, nix, audio, user marco, Home Manager
+  base.nix                  boot, locale, nix, audio, user marco, git + gh
   cachyos.nix               CachyOS kernel + lantian binary cache + ananicy-cpp
   plasma.nix                Plasma 6 + plasma-login-manager + Konveyor
   gaming.nix                Steam + proton-cachyos + MangoHud
   nvidia.nix                NVIDIA driver (open kernel modules)
   ssh.nix                   OpenSSH, key-only
-home/                     Home Manager for marco (the same on every machine)
+  agents.nix                guardrails for coding agents (askpass, Claude policy, guard hook)
+home/                     Home Manager for marco: only what updates without a password
+  default.nix, plasma.nix   every host
+  agents.nix                T3 Code + Claude Code (desktop)
+  agent-sandbox.nix         sandboxed T3 environment + nixos-apply (desktop)
 dotfiles/                 colors, Konsole, Konveyor, wallpaper
 hosts/
   nixos-vm/                 test VM (passwordless sudo, initial password, the VM's key)
   desktop/                  PC: i5-13400F + RTX 4060
     disko.nix                 partitioning (DESTRUCTIVE when installing)
     hardware-configuration.nix
+    home.nix                  which home/ parts the host uses (nixos-vm has one too)
 scripts/vm/               tools for the test VM (not used on the PC)
 ```
 
 ## Day-to-day use
 
 ```sh
-nh os switch              # apply changes
-nix flake update          # update inputs; commit flake.lock on its own so it is easy to revert
+nh os switch              # apply modules/ changes (system, asks for the password)
+nh home switch            # apply home/ changes (no password)
+nix flake update          # update inputs, then nh os switch + nh home switch; commit flake.lock on
+                          # its own so it is easy to revert
 nix flake check           # run before committing
 ```
 
@@ -147,6 +154,14 @@ Once NixOS becomes the main system: set `canTouchEfiVariables = true` in
 
 ### 8. Post-installation
 
+#### Home Manager
+
+`nixos-install` only installs the system. Log in as marco and apply the home once:
+
+```sh
+nh home switch
+```
+
 #### GitHub CLI (`gh`) and `git push`
 
 Log in **in Konsole inside the Plasma session**, not over SSH: only there can `gh` reach KWallet
@@ -176,7 +191,8 @@ git push
 ## Test VM
 
 - `scripts/vm/create-vm.sh` — creates the `nixos-test` VM (`ssh nixos-vm`).
-- `scripts/vm/deploy.sh` — copies the repo to the VM and applies `#nixos-vm`.
+- `scripts/vm/deploy.sh` — copies the repo to the VM and applies `#nixos-vm` (system and
+  `nh home switch`; the VM needs both, like the PC).
 - `scripts/vm/create-install-test.sh` — throwaway VM that rehearses this guide with disks that mimic
   the PC's (same `by-id`).
 - `scripts/vm/{snapshot,screenshot,type,run-in-session}.sh` — utilities.

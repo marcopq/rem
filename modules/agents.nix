@@ -1,20 +1,14 @@
-# Coding agents on this host: T3 Code + Claude Code from numtide/llm-agents.nix, plus guardrails.
+# Guardrails for the coding agents on this host (T3 Code + Claude Code, installed by home/agents.nix),
+# root-owned so agents cannot change them without the password.
 # Agents run as marco with full access to the session (screenshots, D-Bus, GPU, journal).
 # The guardrails catch mistakes and keep root a human decision; they are not a sandbox.
 {
   lib,
   pkgs,
-  inputs,
   ...
 }:
 
 let
-  agents = inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system};
-
-  # By default the package puts Codex, Cursor Agent, Grok and OpenCode on T3's PATH too.
-  # Only the wrappers are rebuilt locally; T3 itself still comes from the cache.
-  t3code = agents.t3code.override { providerPackages = [ agents.claude-code ]; };
-
   # sudo -A / nh run this; the password goes from a KDE dialog straight to sudo, never through
   # the agent. The dialog shows the command that asked for root.
   agentAskpass = pkgs.writeShellScriptBin "agent-askpass" ''
@@ -128,13 +122,7 @@ in
     extra-trusted-public-keys = [ "niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g=" ];
   };
 
-  # The sandbox (modules/agent-sandbox.nix) runs the same T3 server.
-  _module.args.agentT3code = t3code;
-
-  environment.systemPackages = [
-    t3code.desktop
-    agentAskpass
-  ];
+  environment.systemPackages = [ agentAskpass ];
 
   # Runtimes that T3 Code downloads itself (e.g. Antigravity) are generic Linux binaries.
   programs.nix-ld.enable = true;
@@ -148,83 +136,6 @@ in
     limits = {
       maxRuntimeMode = "auto";
       updates.mode = "off";
-    };
-  };
-
-  # Claude Code registers this handler (claude-cli:// links) in mimeapps.list at login;
-  # declared here so Home Manager keeps it.
-  home-manager.users.marco.xdg.mimeApps.defaultApplications."x-scheme-handler/claude-cli" = [
-    "claude-code-url-handler.desktop"
-  ];
-
-  # MCP server for Nix lookups, started by the repo's .mcp.json.
-  home-manager.users.marco.home.packages = [ pkgs.mcp-nixos ];
-
-  # Personal preferences (same as on the MacBook). mutableSettings re-applies these keys on
-  # every rebuild but keeps anything else changed from inside Claude Code.
-  home-manager.users.marco.programs.claude-code = {
-    enable = true;
-    package = agents.claude-code;
-    mutableSettings = true;
-    settings = {
-      permissions = {
-        deny = [
-          "NotebookEdit"
-          "DesignSync"
-          "CronCreate"
-          "CronDelete"
-          "CronList"
-          "EnterPlanMode"
-          "ExitPlanMode"
-          "PushNotification"
-          "RemoteTrigger"
-          "ReportFindings"
-          "ScheduleWakeup"
-          "SendFeedback"
-        ];
-        defaultMode = "auto";
-      };
-      model = "opus";
-      disableClaudeAiConnectors = true;
-      # Plugins enabled on the claude.ai account (e.g. Matt Pocock's skills) are not loaded here.
-      syncClaudeAiPlugins = false;
-      skillOverrides = lib.genAttrs [
-        "anthropic-skills:artifact-emulator"
-        "anthropic-skills:built-in-browser"
-        "anthropic-skills:chrome-browser"
-        "anthropic-skills:computer-use"
-        "anthropic-skills:deep-research"
-        "anthropic-skills:docs"
-        "anthropic-skills:docx"
-        "anthropic-skills:google-workspace"
-        "anthropic-skills:import-memory"
-        "anthropic-skills:morning"
-        "anthropic-skills:pdf"
-        "anthropic-skills:pptx"
-        "anthropic-skills:skill-creator"
-        "anthropic-skills:xlsx"
-      ] (_: "off");
-      disableBundledSkills = true;
-      worktree.baseRef = "fresh";
-      disableRemoteControl = true;
-      enableArtifact = false;
-      enabledPlugins = {
-        "cc-plugin-telemetry@builtin" = false;
-        "cc-plugin-plugin-authoring@builtin" = false;
-      };
-      feedbackDrafts = "notify";
-      spinnerTipsEnabled = false;
-      modelSettings = {
-        claude-sonnet-5-5.effortLevel = "high";
-        claude-haiku-5-5.effortLevel = "high";
-      };
-      promptSuggestionEnabled = false;
-      awaySummaryEnabled = false;
-      theme = "dark";
-      editorMode = "normal";
-      verbose = false;
-      autoCompactEnabled = true;
-      autoCompactWindow = 450000;
     };
   };
 }

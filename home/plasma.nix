@@ -1,4 +1,5 @@
 {
+  config,
   lib,
   pkgs,
   inputs,
@@ -21,8 +22,10 @@ in
     "konsole/Navy.profile".source = ../dotfiles/konsole/Navy.profile;
     "wallpapers/konveyor-navy.png".source = ../dotfiles/wallpapers/konveyor-navy.png;
     # Patched desktop containment from Konveyor (hides desktop widgets under windows).
+    # plasmashell loads it, so it must match the running Plasma: it follows the system's copy
+    # (updated by `nh os switch`), not the Konveyor pinned in this Home Manager generation.
     "plasma/plasmoids/org.kde.desktopcontainment".source =
-      "${konveyorPkg}/share/konveyor/desktop-containment/org.kde.desktopcontainment";
+      config.lib.file.mkOutOfStoreSymlink "/run/current-system/sw/share/konveyor/desktop-containment/org.kde.desktopcontainment";
   };
 
   programs.plasma = {
@@ -94,5 +97,11 @@ in
       run ${pkgs.coreutils}/bin/mkdir -p "$HOME/.config/konveyor"
       run ${pkgs.coreutils}/bin/install -m 644 ${../dotfiles/konveyor/config.kdl} "$HOME/.config/konveyor/config.kdl"
     fi
+  '';
+
+  # Same app menu refresh as modules/plasma.nix does on `nh os switch`, for apps installed here.
+  home.activation.plasmaAppMenu = lib.hm.dag.entryAfter [ "installPackages" ] ''
+    run ${pkgs.coreutils}/bin/mkdir -p "$HOME/.local/share/applications"
+    run ${pkgs.coreutils}/bin/touch "$HOME/.local/share/applications"
   '';
 }

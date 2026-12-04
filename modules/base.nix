@@ -1,17 +1,12 @@
-# Shared by every host: boot, locale, nix, audio, user marco and Home Manager.
+# Shared by every host: boot, locale, nix, audio, user marco, git.
 # No credentials or machine-specific access here (those live in hosts/<name>).
 {
   lib,
   pkgs,
-  inputs,
   ...
 }:
 
 {
-  imports = [
-    inputs.home-manager.nixosModules.home-manager
-  ];
-
   boot.loader.systemd-boot = {
     enable = true;
     # Editing the kernel cmdline at boot allows `init=/bin/sh` (root without password).
@@ -86,8 +81,28 @@
     ];
   };
 
+  # git in /etc/gitconfig, with the GitHub CLI as credential helper (`gh auth login` once, then
+  # `git push` works).
+  programs.git = {
+    enable = true;
+    config = {
+      # GitHub noreply address, so commits made on any machine are attributed without exposing an email.
+      user = {
+        name = "marcopq";
+        email = "74911221+marcopq@users.noreply.github.com";
+      };
+      # The empty helper drops any helper set before this one.
+      credential = lib.genAttrs [ "https://github.com" "https://gist.github.com" ] (_: {
+        helper = [
+          ""
+          "${lib.getExe pkgs.gh} auth git-credential"
+        ];
+      });
+    };
+  };
+
   environment.systemPackages = with pkgs; [
-    git
+    gh
     vim
     curl
     wget
@@ -96,12 +111,4 @@
     jq
     btop
   ];
-
-  home-manager = {
-    useGlobalPkgs = true;
-    useUserPackages = true;
-    backupFileExtension = "hm-backup";
-    extraSpecialArgs = { inherit inputs; };
-    users.marco = import ../home;
-  };
 }

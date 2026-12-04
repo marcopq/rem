@@ -1,8 +1,14 @@
 # AGENTS.md
 
 - Write code comments, commit messages and docs in English.
-- Before committing or applying, run `nixos-build` (`nix fmt`, `nix flake check`, `nh os build`).
-  `modules/` and `home/` are shared by every host; `nix flake check` evaluates all of them.
+- Before committing or applying, run `nixos-build` (`nix fmt`, `nix flake check`, `nh os build`,
+  `nh home build`). `modules/` and `home/` are shared by every host; `nix flake check` evaluates
+  every NixOS host.
+- New things go in `modules/` (NixOS, root). Only what the user wants to update without a password
+  goes in `home/` (standalone Home Manager; each host picks its parts in `hosts/<host>/home.nix`).
+- Apply `home/` changes with `nh home switch` (no password) and `modules/` changes with
+  `nh os switch`. A flake update needs both, `nh os switch` first. Run these yourself; never ask
+  the user to run them.
 - Plasma settings the user may change in System Settings belong in `/etc/xdg` (see
   `modules/plasma.nix`). `programs.plasma` (plasma-manager) rewrites its keys on every rebuild, so
   use it only for values that must be enforced.

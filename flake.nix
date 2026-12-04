@@ -1,5 +1,5 @@
 {
-  description = "NixOS configuration (Plasma 6 + Konveyor + Home Manager)";
+  description = "NixOS configuration (Plasma 6 + Konveyor + standalone Home Manager)";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
@@ -42,9 +42,18 @@
   };
 
   outputs =
-    { self, nixpkgs, ... }@inputs:
+    {
+      self,
+      nixpkgs,
+      home-manager,
+      ...
+    }@inputs:
     let
       pkgs = nixpkgs.legacyPackages.x86_64-linux;
+      hosts = [
+        "nixos-vm"
+        "desktop"
+      ];
 
       # Each host lives in ./hosts/<hostName> and picks the shared modules it needs.
       # The output name equals the hostname, so `nixos-rebuild switch --flake .` selects it automatically.
@@ -57,12 +66,27 @@
             { networking.hostName = hostName; }
           ];
         };
+
+      # Standalone Home Manager for marco (`nh home switch`, no root): only what should update
+      # without a password. Each host picks its parts in ./hosts/<hostName>/home.nix.
+      # The output name is user@hostname, so `nh home switch` selects it automatically.
+      mkHome =
+        hostName:
+        home-manager.lib.homeManagerConfiguration {
+          pkgs = import nixpkgs {
+            system = "x86_64-linux";
+            config.allowUnfree = true;
+          };
+          extraSpecialArgs = { inherit inputs hostName; };
+          modules = [ ./hosts/${hostName}/home.nix ];
+        };
     in
     {
-      nixosConfigurations = nixpkgs.lib.genAttrs [
-        "nixos-vm"
-        "desktop"
-      ] mkHost;
+      nixosConfigurations = nixpkgs.lib.genAttrs hosts mkHost;
+
+      homeConfigurations = nixpkgs.lib.listToAttrs (
+        map (hostName: nixpkgs.lib.nameValuePair "marco@${hostName}" (mkHome hostName)) hosts
+      );
 
       # `nix fmt` formats every .nix file in the repo with the official formatter (nixfmt via treefmt).
       formatter.x86_64-linux = pkgs.nixfmt-tree;
