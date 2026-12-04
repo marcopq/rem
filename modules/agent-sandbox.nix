@@ -482,45 +482,56 @@ in
     nixosBuild
   ];
 
-  home-manager.users.marco.home.packages = [ pkgs.zed-editor ];
+  home-manager.users.marco = {
+    home.packages = [ pkgs.zed-editor ];
 
-  systemd.user.sockets.agent-sandbox = {
-    description = "T3 Code sandbox environment (desktop-aislado)";
-    unitConfig.ConditionUser = "marco";
-    wantedBy = [ "sockets.target" ];
-    listenStreams = [ "127.0.0.1:3774" ];
-    socketConfig.Service = "agent-sandbox-proxy.service";
-  };
-
-  systemd.user.services.agent-sandbox-proxy = {
-    description = "Forward T3 connections to the sandboxed server; exit when idle";
-    requires = [ "agent-sandbox-server.service" ];
-    after = [ "agent-sandbox-server.service" ];
-    serviceConfig.ExecStart = "${pkgs.systemd}/lib/systemd/systemd-socket-proxyd --exit-idle-time=10min 127.0.0.1:${toString serverPort}";
-  };
-
-  systemd.user.services.agent-sandbox-server = {
-    description = "T3 Code server inside the agent sandbox";
-    # Stops together with the proxy, its only user.
-    unitConfig.StopWhenUnneeded = true;
-    serviceConfig = {
-      ExecStart = "${agentSandbox}/bin/agent-sandbox agent-sandbox-seed t3 serve --host 127.0.0.1 --port ${toString serverPort} --no-browser";
-      # Ready once the port accepts connections, so the proxy's first connection succeeds.
-      ExecStartPost = "${pkgs.bash}/bin/bash -c 'for i in $(seq 300); do (exec 3<>/dev/tcp/127.0.0.1/${toString serverPort}) 2>/dev/null && exit 0; sleep 0.2; done; exit 1'";
-      # The server prints pairing details on stdout; keep them out of the journal.
-      StandardOutput = "null";
+    # User units live in Home Manager: its activation (sd-switch) restarts the ones that changed,
+    # so a new sandbox takes effect on switch. NixOS only reloads user units.
+    systemd.user.sockets.agent-sandbox = {
+      Unit.Description = "T3 Code sandbox environment (desktop-aislado)";
+      Socket = {
+        ListenStream = "127.0.0.1:3774";
+        Service = "agent-sandbox-proxy.service";
+      };
+      Install.WantedBy = [ "sockets.target" ];
     };
-  };
 
-  systemd.user.services.nixos-apply = {
-    description = "Review the agent's last commit and switch to it after the user approves";
-    # The switch it runs may change this unit; restarting it would kill the run in progress.
-    restartIfChanged = false;
-    environment.SUDO_ASKPASS = "${applyAskpass}";
-    serviceConfig = {
-      Type = "oneshot";
-      ExecStart = "${applyUi}/bin/nixos-apply-ui";
-      TimeoutStartSec = "1h";
+    systemd.user.services.agent-sandbox-proxy = {
+      Unit = {
+        Description = "Forward T3 connections to the sandboxed server; exit when idle";
+        Requires = [ "agent-sandbox-server.service" ];
+        After = [ "agent-sandbox-server.service" ];
+      };
+      Service.ExecStart = "${pkgs.systemd}/lib/systemd/systemd-socket-proxyd --exit-idle-time=10min 127.0.0.1:${toString serverPort}";
+    };
+
+    systemd.user.services.agent-sandbox-server = {
+      Unit = {
+        Description = "T3 Code server inside the agent sandbox";
+        # Stops together with the proxy, its only user.
+        StopWhenUnneeded = true;
+      };
+      Service = {
+        ExecStart = "${agentSandbox}/bin/agent-sandbox agent-sandbox-seed t3 serve --host 127.0.0.1 --port ${toString serverPort} --no-browser";
+        # Ready once the port accepts connections, so the proxy's first connection succeeds.
+        ExecStartPost = "${pkgs.bash}/bin/bash -c 'for i in $(${pkgs.coreutils}/bin/seq 300); do (exec 3<>/dev/tcp/127.0.0.1/${toString serverPort}) 2>/dev/null && exit 0; ${pkgs.coreutils}/bin/sleep 0.2; done; exit 1'";
+        # The server prints pairing details on stdout; keep them out of the journal.
+        StandardOutput = "null";
+      };
+    };
+
+    systemd.user.services.nixos-apply = {
+      Unit = {
+        Description = "Review the agent's last commit and switch to it after the user approves";
+        # The switch it runs may change this unit; restarting it would kill the run in progress.
+        X-RestartIfChanged = false;
+      };
+      Service = {
+        Type = "oneshot";
+        Environment = [ "SUDO_ASKPASS=${applyAskpass}" ];
+        ExecStart = "${applyUi}/bin/nixos-apply-ui";
+        TimeoutStartSec = "1h";
+      };
     };
   };
 }
