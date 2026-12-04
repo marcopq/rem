@@ -1,6 +1,7 @@
 # "desktop-aislado": a bubblewrap sandbox for coding agents, used as a second T3 Code environment.
 # The agent runs as marco but sees a private $HOME, ~/Descargas/agente (rw) and ~/.config (ro,
-# minus app data); no sudo (no_new_privs), filtered D-Bus. Builds go through the shared nix-daemon.
+# minus app data); no sudo (no_new_privs), filtered D-Bus and Wayland. Builds go through the shared
+# nix-daemon.
 #
 # ~/nixos-config inside is the agent's own clone (in its private $HOME); the user's repo is
 # mounted read-only as its `origin`. Nothing on the host ever runs in a tree the agent can write.
@@ -182,6 +183,7 @@ let
     runtimeInputs = with pkgs; [
       bubblewrap
       xdg-dbus-proxy
+      wayland-proxy-virtwl
       coreutils
     ];
     text = ''
@@ -236,8 +238,17 @@ let
         --own=org.kde.spectacle \
         --own='org.kde.spectacle.*' &
       proxy_pid=$!
-      trap 'kill $proxy_pid 2>/dev/null; rm -f "$bus"' EXIT
-      for _ in $(seq 50); do [ -S "$bus" ] && break; sleep 0.1; done
+
+      # Wayland through a proxy that passes only the basic protocols (windows, clipboard, the
+      # user's input). KWin offers any directly connected client privileged ones too, such as
+      # org_kde_kwin_fake_input, which would let the agent click and type in the user's windows.
+      # No GPU buffers (dmabuf) through it; if the sandbox ever needs them (games), a socket made
+      # with wp_security_context_v1 also makes KWin hide the privileged protocols.
+      wl="$R/agent-sandbox/wayland-$$"
+      wayland-proxy-virtwl --wayland-display="$wl" &
+      wl_pid=$!
+      trap 'kill $proxy_pid $wl_pid 2>/dev/null; rm -f "$bus" "$wl"' EXIT
+      for _ in $(seq 50); do [ -S "$bus" ] && [ -S "$wl" ] && break; sleep 0.1; done
 
       args+=(
         --ro-bind /sys /sys
@@ -260,15 +271,15 @@ let
         if [ -d "$U/.config/$d" ]; then args+=(--tmpfs "$U/.config/$d"); fi
       done
       args+=(
-        # Runtime dir: only Wayland, PipeWire and the filtered bus.
+        # Runtime dir: only the filtered Wayland and session bus, and PipeWire.
         --tmpfs "$R" --chmod 0700 "$R"
-        --ro-bind-try "$R/''${WAYLAND_DISPLAY:-wayland-0}" "$R/''${WAYLAND_DISPLAY:-wayland-0}"
+        --ro-bind "$wl" "$R/wayland-0"
         --ro-bind-try "$R/pipewire-0" "$R/pipewire-0"
         --ro-bind-try "$R/pulse" "$R/pulse"
         --ro-bind "$bus" "$R/bus"
         --setenv PATH "${sandboxBin}/bin:/etc/profiles/per-user/$USER/bin:/run/current-system/sw/bin"
         --setenv XDG_RUNTIME_DIR "$R"
-        --setenv WAYLAND_DISPLAY "''${WAYLAND_DISPLAY:-wayland-0}"
+        --setenv WAYLAND_DISPLAY wayland-0
         --setenv XDG_SESSION_TYPE wayland --setenv QT_QPA_PLATFORM wayland
         --setenv DBUS_SESSION_BUS_ADDRESS "unix:path=$R/bus"
         --setenv NIXOS_XDG_OPEN_USE_PORTAL 1
