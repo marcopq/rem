@@ -265,10 +265,23 @@ let
     '';
   };
 
-  # Root part of nixos-apply: activate a system generation, detached from the dialog.
+  # Password dialog for the switch: the command is fixed by this service (only the generation the
+  # user just reviewed varies), so a plain message instead of the command. On Cancel it prints
+  # nothing (kdialog prints an empty line, a wrong password for sudo), so sudo stops.
+  applyAskpass = pkgs.writeShellScript "nixos-apply-askpass" ''
+    password=$(${pkgs.kdePackages.kdialog}/bin/kdialog --title "sudo" --password \
+      "Aplicar los cambios al sistema.") || exit 1
+    printf '%s\n' "$password"
+  '';
+
+  # Root part of nixos-apply, run with sudo: the same two steps nixos-rebuild switch ends with
+  # (register the generation, activate it). systemd-run keeps it going if the dialog or the
+  # session goes away.
   applySwitch = pkgs.writeShellScript "nixos-apply-switch" ''
-    ${config.nix.package}/bin/nix-env -p /nix/var/nix/profiles/system --set "$1" &&
-      exec "$1"/bin/switch-to-configuration switch
+    exec ${pkgs.systemd}/bin/systemd-run --collect --quiet --pipe --wait --service-type=exec \
+      --unit=nixos-apply-switch ${pkgs.bash}/bin/bash -c \
+      '${config.nix.package}/bin/nix-env -p /nix/var/nix/profiles/system --set "$1" && exec "$1"/bin/switch-to-configuration switch' \
+      nixos-apply-switch "$1"
   '';
 
   # Host side of nixos-apply (user service, KDE dialogs). Ends with a RESULT= line in the journal,
@@ -428,10 +441,8 @@ let
         esac
       done
 
-      # systemd-run: the switch keeps running even if this service or the session goes away.
       busy "Aplicando la configuración…"
-      /run/wrappers/bin/sudo -A ${pkgs.systemd}/bin/systemd-run --collect --quiet --pipe --wait --service-type=exec \
-        --unit=nixos-apply-switch ${applySwitch} "$out" >>"$log" 2>&1 ||
+      /run/wrappers/bin/sudo -A ${applySwitch} "$out" >>"$log" 2>&1 ||
         fail "No se pudo aplicar la configuración."
 
       echo "Applied $(git -C "$repo" rev-parse --short agente): $out"
@@ -488,7 +499,7 @@ in
     description = "Review the agent's last commit and switch to it after the user approves";
     # The switch it runs may change this unit; restarting it would kill the run in progress.
     restartIfChanged = false;
-    environment.SUDO_ASKPASS = "/run/current-system/sw/bin/agent-askpass"; # modules/agents.nix
+    environment.SUDO_ASKPASS = "${applyAskpass}";
     serviceConfig = {
       Type = "oneshot";
       ExecStart = "${applyUi}/bin/nixos-apply-ui";
