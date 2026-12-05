@@ -17,6 +17,10 @@
           capslock = "overload(meta, esc)";
           # The ç key types "/" (Shift+7 on the Spanish layout)...
           backslash = "S-7";
+          # keyd turns both Shift keys into its shift layer, which it always sends as the left
+          # Shift. Pass the right one through, so shortcuts that need it (MangoHud's
+          # Shift_R+F12) see it.
+          rightshift = "rightshift";
         };
         # ...and AltGr+ç still types "}".
         altgr.backslash = "G-backslash";
