@@ -6,7 +6,13 @@
     # Proton uses Wine's native Wayland driver instead of XWayland, for every game.
     # To go back to X11 for one game: PROTON_ENABLE_WAYLAND=0 %command%
     package = pkgs.steam.override {
-      extraEnv.PROTON_ENABLE_WAYLAND = "1";
+      extraEnv = {
+        PROTON_ENABLE_WAYLAND = "1";
+        # MangoHud's Vulkan layer in every game, hidden until Shift_R+F12 (home/gaming.nix).
+        # OpenGL games still need `mangohud %command%`; to turn it off for one game:
+        # DISABLE_MANGOHUD=1 %command%
+        MANGOHUD = "1";
+      };
     };
     extraCompatPackages = [
       pkgs.proton-cachyos-bin
