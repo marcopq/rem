@@ -2,7 +2,7 @@
 # lock screen, idle, polkit agent, wallpaper) and Omarchy's apps, without KDE. System side:
 # compositor, the shell and the Qt apps (they have to match the system's Qt), GTK/Qt/icon/
 # cursor themes, gnome-keyring, PAM for the lock screen, portals, fonts and the services the
-# shell reads. The login manager is the host's (greetd); the user side is home/hyprland.nix.
+# shell reads, and Omarchy's login screen on greetd. The user side is home/hyprland.nix.
 {
   config,
   lib,
@@ -84,6 +84,26 @@ in
     pkgs.qtengine
     pkgs.bibata-cursors
   ];
+
+  # Login manager: greetd with Omarchy's login screen (Hyprland + the Quickshell greeter, run as
+  # `greeter`) for marco, with the Spanish layout and Tokyo Night colours (empty palette path).
+  # It starts Hyprland through UWSM. Logging in with the password (no autologin) is what unlocks
+  # gnome-keyring, through greetd's own PAM service. Ported from nixarchy (github
+  # olafkfreund/nixarchy, MIT), its modules/greetd.nix default_session.
+  services.greetd = {
+    enable = true;
+    settings.default_session = {
+      user = "greeter";
+      command = lib.escapeShellArgs [
+        "${ownPkgs.omarchy}/libexec/omarchy-greetd"
+        "marco"
+        "${ownPkgs.omarchy}/libexec/omarchy-greetd-session"
+        ""
+        "es"
+        ""
+      ];
+    };
+  };
 
   # Secret service (libsecret, browsers), unlocked with the login password: the module adds
   # pam_gnome_keyring to the `login` PAM stack, which greetd's includes.

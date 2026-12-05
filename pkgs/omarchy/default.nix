@@ -9,6 +9,9 @@
 # because Omarchy's envs.lua puts that directory first on the session PATH. $out/bin links to
 # them. The one stub left (./bin) is omarchy-launch-versions, which asks pacman for versions.
 #
+# The login screen is upstream's greetd greeter (default/splash), started by
+# $out/libexec/omarchy-greetd (./greeter), which logs in to $out/libexec/omarchy-greetd-session.
+#
 # The theme is static: Tokyo Night is rendered once here with upstream's template engine into
 # $out/share/omarchy-theme/tokyo-night, which home/hyprland.nix links as the current theme.
 #
@@ -23,6 +26,7 @@
   gawk,
   python3,
   nixos-artwork,
+  dejavu_fonts,
   # Runtime tools of the kept scripts and QML.
   coreutils,
   findutils,
@@ -87,6 +91,7 @@ let
     "omarchy-hyprland-focus-app"
     "omarchy-bar-text-color"
     "omarchy-menu-keybindings"
+    "omarchy-tray-context-menu" # tray apps without a D-Bus menu
     # Notifications and OSD
     "omarchy-notification-send"
     "omarchy-notification-wait"
@@ -100,6 +105,15 @@ let
     "omarchy-brightness-display"
     "omarchy-brightness-keyboard"
     "omarchy-hw-display"
+    "omarchy-hyprland-monitor-focused" # which monitor the brightness keys act on
+    # Mic mute and output switch keys
+    "omarchy-audio-input-mute"
+    "omarchy-brightness-keyboard-mute"
+    "omarchy-audio-output-switch"
+    # Monitor scaling bindings (Super+/, Super+Alt+/)
+    "omarchy-hyprland-monitor-scaling"
+    "omarchy-hyprland-monitor-layout"
+    "omarchy-hyprland-monitor-persist"
     # Network, Bluetooth, power profiles
     "omarchy-network-status"
     "omarchy-network-wifi"
@@ -115,6 +129,8 @@ let
     "omarchy-launch-terminal"
     "omarchy-cmd-terminal-cwd"
     "omarchy-launch-files"
+    "omarchy-launch-files-cwd"
+    "omarchy-launch-tui" # terminal apps from the launcher
     "omarchy-launch-browser"
     "omarchy-cmd-default-browser"
     "omarchy-cmd-browser-handoff"
@@ -136,6 +152,14 @@ let
     "omarchy-hyprland-window-tiled-fullscreen-toggle"
     "omarchy-hyprland-workspace-layout-toggle"
     "omarchy-hyprland-workspace-layout-default"
+    "omarchy-hyprland-window-gaps-toggle"
+    "omarchy-hyprland-window-transparency-toggle"
+    "omarchy-hyprland-window-single-square-aspect-toggle"
+    # Toggle bindings: top bar, full-screen desktop, locking on idle
+    "omarchy-toggle"
+    "omarchy-toggle-bar"
+    "omarchy-toggle-fullscreen-desktop"
+    "omarchy-toggle-idle"
     # Started at login through uwsm-app, which reports a missing command as an app failure:
     # removable drives (udisks2) and monitor hotplug / laptop lid handling.
     "omarchy-drive-automount"
@@ -253,6 +277,22 @@ stdenvNoCC.mkDerivation {
     substituteInPlace bin/omarchy-hyprland-reload-guard \
       --replace-fail '/usr/bin/hyprctl' '${hyprland}/bin/hyprctl'
 
+    # The login screen (default/splash: greeter.lua and ui/greeter.qml with the QML it loads),
+    # started by greetd through $out/libexec/omarchy-greetd instead of upstream's
+    # default/splash/greeter. Ported from nixarchy (github olafkfreund/nixarchy, MIT): the
+    # session, colours file and font come from the launcher and the store, not /usr or /var.
+    substituteInPlace default/splash/greeter.lua \
+      --replace-fail '/usr/share/omarchy/default/splash/ui/greeter.qml' \
+      "$out/share/omarchy/default/splash/ui/greeter.qml"
+    substituteInPlace default/splash/ui/greeter.qml \
+      --replace-fail 'readonly property var session: ["/usr/share/omarchy/default/splash/login-session"]' \
+      'readonly property var session: [Quickshell.env("OMARCHY_GREETER_SESSION") ?? ""]' \
+      --replace-fail 'path: "/var/lib/omarchy/login/colors"' \
+      'path: Quickshell.env("OMARCHY_GREETER_COLORS") ?? ""'
+    substituteInPlace default/splash/ui/Splash.qml \
+      --replace-fail 'file:///usr/share/fonts/noto/NotoSansMono-Regular.ttf' \
+      'file://${dejavu_fonts}/share/fonts/truetype/DejaVuSansMono.ttf'
+
     # The trimmed menu (see the file for why).
     cp ${./omarchy-menu.jsonc} default/omarchy/omarchy-menu.jsonc
 
@@ -306,6 +346,19 @@ stdenvNoCC.mkDerivation {
       install -Dm644 applications/$app.desktop $out/share/applications/$app.desktop
       install -Dm644 applications/icons/$app.png $out/share/icons/hicolor/512x512/apps/$app.png
     done
+
+    # The greetd launcher (with the Hyprland and Quickshell the session uses) and the session it
+    # starts. Not wrapped like the scripts above: greetd runs them with their own environment.
+    substitute ${./greeter/omarchy-greetd.sh} $out/libexec/omarchy-greetd \
+      --replace-fail '@bash@' '${bash}' \
+      --replace-fail '@hyprland@' '${hyprland}' \
+      --replace-fail '@quickshell@' '${quickshell}' \
+      --replace-fail '@coreutils@' '${coreutils}' \
+      --replace-fail '@greeterLua@' "$share/default/splash/greeter.lua"
+    substitute ${./greeter/omarchy-greetd-session.sh} $out/libexec/omarchy-greetd-session \
+      --replace-fail '@bash@' '${bash}' \
+      --replace-fail '@uwsm@' '${uwsm}'
+    chmod 755 $out/libexec/omarchy-greetd $out/libexec/omarchy-greetd-session
 
     cp -r "$HOME/.local/state/omarchy/current/next-theme" $out/share/omarchy-theme/tokyo-night
     # The shell's icon font.
