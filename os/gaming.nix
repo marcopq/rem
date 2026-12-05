@@ -22,4 +22,8 @@
   environment.systemPackages = [
     pkgs.mangohud
   ];
+
+  # NT synchronization primitives in the kernel: Wine/Proton use /dev/ntsync when it exists
+  # (faster than fsync/esync in CPU-bound games) and fall back otherwise.
+  boot.kernelModules = [ "ntsync" ];
 }
