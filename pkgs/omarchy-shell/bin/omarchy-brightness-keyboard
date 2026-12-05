@@ -1,4 +1,0 @@
-#!/usr/bin/env bash
-# Stub for Omarchy's keyboard backlight helper, which the lock screen calls on
-# blank and wake. None of the hosts here has a keyboard backlight to drive.
-exit 0

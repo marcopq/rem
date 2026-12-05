@@ -1,9 +1,0 @@
-#!/usr/bin/env bash
-# NixOS replacement for Omarchy's omarchy-launch-terminal: open $TERMINAL
-# (Konsole by default). Upstream's --pid=<pid> (open in that terminal's cwd) is
-# accepted and ignored.
-args=()
-for arg in "$@"; do
-  [[ $arg == --pid=* ]] || args+=("$arg")
-done
-exec uwsm-app -- "${TERMINAL:-konsole}" "${args[@]}"

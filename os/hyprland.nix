@@ -1,7 +1,8 @@
 # Hyprland session with Omarchy's Quickshell shell (bar, dock, launcher, notifications, OSD,
-# lock screen, idle, polkit agent, wallpaper). System side: compositor, the shell package
-# (Quickshell is Qt, so it has to match the system's Qt), PAM for the lock screen, fonts and
-# the services the shell reads. The user side is home/hyprland.nix.
+# lock screen, idle, polkit agent, wallpaper) and Omarchy's apps, without KDE. System side:
+# compositor, the shell and the Qt apps (they have to match the system's Qt), GTK/Qt/icon/
+# cursor themes, gnome-keyring, PAM for the lock screen, portals, fonts and the services the
+# shell reads. The login manager is the host's (greetd); the user side is home/hyprland.nix.
 {
   lib,
   pkgs,
@@ -10,7 +11,7 @@
 }:
 
 let
-  omarchy-shell = pkgs.callPackage ../pkgs/omarchy-shell { src = inputs.omarchy; };
+  omarchy = import ../pkgs { inherit pkgs inputs; };
 in
 {
   # Hyprland from nixpkgs, started through UWSM (a systemd graphical session); the shell launches
@@ -20,29 +21,87 @@ in
     withUWSM = true;
   };
 
-  # File pickers and other portals Hyprland's own portal does not implement.
-  xdg.portal.extraPortals = [ pkgs.xdg-desktop-portal-gtk ];
+  # Omarchy's Hyprland config (default/hypr, loaded by home/hyprland/hyprland.lua) and its
+  # scripts find everything else through OMARCHY_PATH.
+  environment.sessionVariables = {
+    OMARCHY_PATH = "${omarchy.omarchy-shell}/share/omarchy";
+    # Chromium/Electron apps natively on Wayland.
+    NIXOS_OZONE_WL = "1";
+  };
+
+  # Omarchy's envs.lua sets QT_QPA_PLATFORMTHEME=qtengine; Qt finds that plugin only through
+  # QT_PLUGIN_PATH (as nixarchy does).
+  environment.profileRelativeSessionVariables.QT_PLUGIN_PATH = [ "/lib/qt-6/plugins" ];
+
+  # Portals as Omarchy sets them (config/xdg-desktop-portal/hyprland-portals.conf): Folio is
+  # the file chooser, gnome-keyring the secret portal.
+  xdg.portal = {
+    extraPortals = [
+      pkgs.xdg-desktop-portal-gtk
+      omarchy.folio
+    ];
+    config.hyprland = {
+      default = [
+        "hyprland"
+        "gtk"
+      ];
+      "org.freedesktop.impl.portal.FileChooser" = [
+        "folio"
+        "gtk"
+      ];
+      "org.freedesktop.impl.portal.Secret" = [ "gnome-keyring" ];
+    };
+  };
+
+  # Omarchy's XKB option (Shift + Caps Lock is Compose), which its Hyprland config sets on
+  # every layout; libxkbcommon reads /etc/xkb before the system rules.
+  environment.etc."xkb/rules/evdev".source = "${inputs.omarchy}/etc/xkb/rules/evdev";
+  environment.etc."xkb/symbols/omarchy".source = "${inputs.omarchy}/etc/xkb/symbols/omarchy";
+
+  # xdg-terminal-exec reads Omarchy's hyprland-xdg-terminals.list (foot) from here.
+  environment.pathsToLink = [ "/share/xdg-terminal-exec" ];
 
   environment.systemPackages = [
-    omarchy-shell
+    omarchy.omarchy-shell
+    # Omarchy's apps: foot as the terminal, Folio as the file manager, Omasnap for screenshots.
+    pkgs.foot
+    pkgs.xdg-terminal-exec
+    omarchy.folio
+    omarchy.omasnap
     pkgs.libnotify # notify-send
+    pkgs.libsecret # secret-tool
     # gtk-launch: the launcher and dock start apps with `uwsm-app -- gtk-launch <id>.desktop`,
     # which UWSM resolves in the session PATH, not the shell's.
     pkgs.gtk3
+    # Themes as Omarchy uses them: Adwaita icons, Adwaita-dark for GTK 3, qtengine (Qt platform
+    # theme reading the current theme's colours) and a cursor.
+    pkgs.adwaita-icon-theme
+    pkgs.gnome-themes-extra
+    pkgs.qtengine
+    pkgs.bibata-cursors
   ];
+
+  # Secret service (libsecret, browsers), unlocked with the login password: the module adds
+  # pam_gnome_keyring to the `login` PAM stack, which greetd's includes.
+  services.gnome.gnome-keyring.enable = true;
 
   # The lock screen authenticates against this PAM service (shell/plugins/lock); a plain login
   # stack (pam_unix) is what it needs.
   security.pam.services.omarchy-lock-password = { };
 
-  # Battery and power profiles in the bar (Plasma enables both too).
+  # Removable drives, mounted at login and on hotplug by omarchy-drive-automount.
+  services.udisks2.enable = true;
+
+  # Battery and power profiles in the bar.
   services.upower.enable = lib.mkDefault true;
   services.power-profiles-daemon.enable = lib.mkDefault true;
 
-  # The shell draws with the `monospace` fontconfig alias and Nerd Font / Omarchy glyphs.
+  # The shell draws with the `monospace` fontconfig alias and Nerd Font / Omarchy glyphs;
+  # qtengine's config names Adwaita Sans for Qt apps.
   fonts.packages = [
     pkgs.nerd-fonts.jetbrains-mono
-    omarchy-shell # omarchy.ttf
+    pkgs.adwaita-fonts
+    omarchy.omarchy-shell # omarchy.ttf
   ];
   fonts.fontconfig.defaultFonts.monospace = [ "JetBrainsMono Nerd Font" ];
 }

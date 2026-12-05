@@ -2,7 +2,6 @@
 
 {
   imports = [
-    ./plasma.nix
     inputs.nix-index-database.homeModules.nix-index
   ];
 

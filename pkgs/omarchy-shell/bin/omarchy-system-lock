@@ -1,6 +1,0 @@
-#!/usr/bin/env bash
-# NixOS replacement for Omarchy's omarchy-system-lock: lock through the shell's
-# lock plugin and go back to the first keyboard layout. Upstream's 1Password and
-# screensaver handling is left out.
-omarchy-shell lock lock >/dev/null
-hyprctl switchxkblayout all 0 >/dev/null 2>&1 || true

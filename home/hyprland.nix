@@ -1,19 +1,27 @@
-# Hyprland + Omarchy shell, user side: the Hyprland Lua config, the shell's layout
-# (~/.config/omarchy/shell.json) and its static theme and wallpaper. The system side
-# (compositor, shell package, PAM, fonts) is os/hyprland.nix.
+# Hyprland + Omarchy, user side: the Hyprland entry file (Omarchy's config plus this machine's
+# overrides), the files Omarchy's apps read from ~/.config, GTK settings, and the static theme
+# and wallpaper. The system side (compositor, shell, apps, themes, keyring) is os/hyprland.nix.
+#
+# Files the desktop itself rewrites (the shell's layout, qtengine's config, the keyboard
+# layout) are only seeded: copied once when missing, so changes made in the desktop survive
+# `nh home switch`. Delete one to get the default back.
 {
+  config,
+  lib,
   pkgs,
   inputs,
   ...
 }:
 
 let
-  # Same derivation os/hyprland.nix installs; only its theme files are used here.
-  omarchy-shell = pkgs.callPackage ../pkgs/omarchy-shell { src = inputs.omarchy; };
-  theme = "${omarchy-shell}/${omarchy-shell.themePath}";
+  # Same derivations os/hyprland.nix installs; only their files are used here.
+  omarchy = import ../pkgs { inherit pkgs inputs; };
+  share = "${omarchy.omarchy-shell}/share/omarchy";
+  theme = "${omarchy.omarchy-shell}/${omarchy.omarchy-shell.themePath}";
 
-  # The shell's layout. Format: docs/omarchy-shell.md in Omarchy. Built-in plugins run unless
-  # listed in disabledPlugins; bar widgets show only where the layout places them.
+  # The shell's layout, a trimmed copy of upstream's config/omarchy/shell.json. Format:
+  # docs/omarchy-shell.md in Omarchy. Built-in plugins run unless listed in disabledPlugins;
+  # bar widgets show only where the layout places them.
   shellConfig = {
     version = 1;
     idle = {
@@ -28,15 +36,7 @@ let
           { id = "omarchy.menu"; }
           { id = "omarchy.workspaces"; }
         ];
-        centerBegin = [
-          {
-            id = "omarchy.indicators";
-            items = [
-              "Dnd"
-              "StayAwake"
-            ];
-          }
-        ];
+        centerBegin = [ { id = "omarchy.indicators"; } ];
         center = [
           {
             id = "omarchy.clock";
@@ -57,11 +57,11 @@ let
     dock = {
       position = "bottom";
       background = "auto";
+      # Upstream's pins that are packaged here.
       pinned = [
-        "org.kde.konsole"
-        "brave-origin"
-        "org.kde.dolphin"
-        "systemsettings"
+        "folio"
+        "omarchy-browser"
+        "omarchy-terminal"
       ];
     };
     # Everything outside the essential desktop.
@@ -84,15 +84,48 @@ let
     ];
     plugins = [ ];
   };
+
+  # Defaults for the seeded files: target (under ~/.config) -> source.
+  seeds = {
+    "omarchy/shell.json" = pkgs.writeText "shell.json" (builtins.toJSON shellConfig);
+    # Omarchy's theme switcher rewrites it (omarchy-theme-set-qt).
+    "qtengine/config.json" = "${share}/config/qtengine/config.json";
+    # The keyboard layout Omarchy's Hyprland config reads (default/hypr/keyboard.lua): Spanish.
+    "omarchy/keyboard-layouts" = pkgs.writeText "keyboard-layouts" ''
+      XKBLAYOUT=es
+    '';
+  };
 in
 {
+  # Omarchy's config from the package, then the overrides in this file.
   xdg.configFile."hypr/hyprland.lua".source = ./hyprland/hyprland.lua;
 
-  # Nix owns this file: layout changes made in the shell (dragging widgets, `omarchy bar …`)
-  # last until the next `nh home switch`. Make them permanent above.
-  xdg.configFile."omarchy/shell.json" = {
-    text = builtins.toJSON shellConfig;
-    force = true;
+  # foot reads Omarchy's settings, which include the current theme's colours.
+  xdg.configFile."foot/foot.ini".source = "${share}/config/foot/foot.ini";
+
+  # Copy each seed when its target is missing, or is still a link into the store (left by an
+  # older generation that managed the file).
+  home.activation.seedOmarchyFiles = lib.hm.dag.entryAfter [ "linkGeneration" ] (
+    lib.concatStrings (
+      lib.mapAttrsToList (target: source: ''
+        dest=${lib.escapeShellArg "${config.xdg.configHome}/${target}"}
+        if [ ! -e "$dest" ] || [[ "$(readlink "$dest")" == /nix/store/* ]]; then
+          run mkdir -p "$(dirname "$dest")"
+          run rm -f "$dest"
+          run install -m644 ${source} "$dest"
+        fi
+      '') seeds
+    )
+  );
+
+  # GTK as omarchy-theme-set-gnome leaves it for a dark theme: Adwaita-dark (GTK 3), dark
+  # libadwaita, Adwaita icons. Plus the cursor.
+  dconf.settings."org/gnome/desktop/interface" = {
+    color-scheme = "prefer-dark";
+    gtk-theme = "Adwaita-dark";
+    icon-theme = "Adwaita";
+    cursor-theme = "Bibata-Modern-Classic";
+    cursor-size = 24;
   };
 
   # What omarchy-theme-set would leave behind, fixed to one theme.
