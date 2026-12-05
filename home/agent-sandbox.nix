@@ -21,6 +21,7 @@
 {
   config,
   pkgs,
+  inputs,
   hostName, # from flake.nix
   agentT3code, # from home/agents.nix
   ...
@@ -29,33 +30,10 @@
 let
   serverPort = 3775; # inside, behind the socket on 3774
   applyUnitPath = "/org/freedesktop/systemd1/unit/nixos_2dapply_2eservice";
-  hostRepoInside = "/run/host/nixos-config"; # the user's repo, read-only, inside the sandbox
+  # The user's commands; rem-build runs on the host and in the sandbox.
+  rem = (import ../pkgs { inherit pkgs inputs hostName; }).rem;
+  hostRepoInside = rem.hostRepoInside; # the user's repo, read-only, inside the sandbox
   agentRepoInBuild = "/run/agent-repo"; # the agent's clone, read-only, inside the build sandbox
-
-  # Prepares the system and Home Manager generations without applying them. Used on the host and
-  # in the sandbox.
-  nixosBuild = pkgs.writeShellApplication {
-    name = "nixos-build";
-    runtimeInputs = [
-      pkgs.nh
-      pkgs.git
-    ];
-    text = ''
-      cd "''${NH_FLAKE:-$HOME/nixos-config}"
-      # In the sandbox, origin is the user's repo: say if it moved on since the last pull.
-      if [ -d ${hostRepoInside} ] && git fetch --quiet origin; then
-        n=$(git rev-list --count HEAD..origin/main)
-        if [ "$n" != 0 ]; then
-          echo ">>> Note: the user's main has $n new commit(s); run 'git pull --rebase' to build on them."
-        fi
-      fi
-      echo ">>> nix fmt" && nix fmt
-      echo ">>> nix flake check" && nix flake check
-      echo ">>> nh os build" && nh os build
-      # Named explicitly: the hostname inside the sandbox may differ.
-      echo ">>> nh home build" && nh home build -c "marco@${hostName}"
-    '';
-  };
 
   # Instructions only the sandboxed Claude reads (user-level CLAUDE.md in the sandbox $HOME).
   sandboxInstructions = pkgs.writeText "CLAUDE.md" ''
@@ -79,7 +57,7 @@ let
     Changes in `os/` are applied to the system (root), changes in `home/` with Home Manager.
 
     1. Start with `git pull --rebase`, so you work on the user's latest config.
-    2. Make the change and run `nixos-build` (formats, checks and builds the configuration).
+    2. Make the change and run `rem-build` (formats, checks and builds the configuration).
     3. Commit it. `nixos-apply` only applies committed changes.
     4. Summarize for the user what changes and why.
     5. Run `nixos-apply`. The user reviews the change in a KDE dialog, may edit it in Zed, and
@@ -151,7 +129,7 @@ let
         else
           git rebase --abort
           echo "Your commits conflict with new commits in the user's main:" \
-            "run 'git pull --rebase', resolve the conflicts and nixos-build again." >&2
+            "run 'git pull --rebase', resolve the conflicts and rem-build again." >&2
           exit 1
         fi
       fi
@@ -181,7 +159,7 @@ let
   sandboxBin = pkgs.symlinkJoin {
     name = "agent-sandbox-bin";
     paths = [
-      nixosBuild
+      rem
       nixosApplyClient
       seedSandbox
       agentT3code
@@ -535,7 +513,7 @@ in
 {
   home.packages = [
     agentSandbox
-    nixosBuild
+    rem # also in home/default.nix; listed so this module stands alone
     pkgs.zed-editor
   ];
 

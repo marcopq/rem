@@ -10,14 +10,15 @@
   lib,
   pkgs,
   inputs,
+  hostName,
   ...
 }:
 
 let
   # Same derivations os/hyprland.nix installs; only their files are used here.
-  omarchy = import ../pkgs { inherit pkgs inputs; };
-  share = "${omarchy.omarchy-shell}/share/omarchy";
-  theme = "${omarchy.omarchy-shell}/${omarchy.omarchy-shell.themePath}";
+  ownPkgs = import ../pkgs { inherit pkgs inputs hostName; };
+  share = "${ownPkgs.omarchy}/share/omarchy";
+  theme = "${ownPkgs.omarchy}/${ownPkgs.omarchy.themePath}";
 
   # The shell's layout, a trimmed copy of upstream's config/omarchy/shell.json. Format:
   # docs/omarchy-shell.md in Omarchy. Built-in plugins run unless listed in disabledPlugins;

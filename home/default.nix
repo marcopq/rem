@@ -1,4 +1,9 @@
-{ pkgs, inputs, ... }:
+{
+  pkgs,
+  inputs,
+  hostName,
+  ...
+}:
 
 {
   imports = [
@@ -11,6 +16,8 @@
 
   home.packages = with pkgs; [
     brave-origin
+    # The user's own commands (rem-*, pkgs/rem).
+    (import ../pkgs { inherit pkgs inputs hostName; }).rem
   ];
 
   xdg.mimeApps = {

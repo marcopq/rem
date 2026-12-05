@@ -213,7 +213,7 @@ let
   wallpaper = "${nixos-artwork.wallpapers.nineish-dark-gray}/share/backgrounds/nixos/nix-wallpaper-nineish-dark-gray.png";
 in
 stdenvNoCC.mkDerivation {
-  pname = "omarchy-shell";
+  pname = "omarchy";
   version = "4.6.0";
   inherit src;
 

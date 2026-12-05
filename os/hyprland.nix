@@ -4,6 +4,7 @@
 # cursor themes, gnome-keyring, PAM for the lock screen, portals, fonts and the services the
 # shell reads. The login manager is the host's (greetd); the user side is home/hyprland.nix.
 {
+  config,
   lib,
   pkgs,
   inputs,
@@ -11,7 +12,10 @@
 }:
 
 let
-  omarchy = import ../pkgs { inherit pkgs inputs; };
+  ownPkgs = import ../pkgs {
+    inherit pkgs inputs;
+    inherit (config.networking) hostName;
+  };
 in
 {
   # Hyprland from nixpkgs, started through UWSM (a systemd graphical session); the shell launches
@@ -24,7 +28,7 @@ in
   # Omarchy's Hyprland config (default/hypr, loaded by home/hyprland/hyprland.lua) and its
   # scripts find everything else through OMARCHY_PATH.
   environment.sessionVariables = {
-    OMARCHY_PATH = "${omarchy.omarchy-shell}/share/omarchy";
+    OMARCHY_PATH = "${ownPkgs.omarchy}/share/omarchy";
     # Chromium/Electron apps natively on Wayland.
     NIXOS_OZONE_WL = "1";
   };
@@ -38,7 +42,7 @@ in
   xdg.portal = {
     extraPortals = [
       pkgs.xdg-desktop-portal-gtk
-      omarchy.folio
+      ownPkgs.folio
     ];
     config.hyprland = {
       default = [
@@ -62,12 +66,12 @@ in
   environment.pathsToLink = [ "/share/xdg-terminal-exec" ];
 
   environment.systemPackages = [
-    omarchy.omarchy-shell
+    ownPkgs.omarchy
     # Omarchy's apps: foot as the terminal, Folio as the file manager, Omasnap for screenshots.
     pkgs.foot
     pkgs.xdg-terminal-exec
-    omarchy.folio
-    omarchy.omasnap
+    ownPkgs.folio
+    ownPkgs.omasnap
     pkgs.libnotify # notify-send
     pkgs.libsecret # secret-tool
     # gtk-launch: the launcher and dock start apps with `uwsm-app -- gtk-launch <id>.desktop`,
@@ -101,7 +105,7 @@ in
   fonts.packages = [
     pkgs.nerd-fonts.jetbrains-mono
     pkgs.adwaita-fonts
-    omarchy.omarchy-shell # omarchy.ttf
+    ownPkgs.omarchy # omarchy.ttf
   ];
   fonts.fontconfig.defaultFonts.monospace = [ "JetBrainsMono Nerd Font" ];
 }

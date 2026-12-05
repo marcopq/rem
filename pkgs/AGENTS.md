@@ -1,0 +1,17 @@
+# pkgs/AGENTS.md
+
+Rules for this folder, which holds every package the flake builds itself.
+
+- Every package is a folder `pkgs/<name>/default.nix`, listed in `pkgs/default.nix`.
+- `os/` and `home/` never define packages or command code; they only install and configure what
+  `pkgs/` builds (`import ../pkgs { inherit pkgs inputs hostName; }`).
+- The user's commands live in `pkgs/rem/rem-<name>.sh`: plain bash that starts with two header
+  lines, `# rem-<name>: <what it does, one line>.` and `# Usage: rem-<name> <args>`. Each one is
+  registered with one entry (name + dependencies) in `pkgs/rem/default.nix`; values that come
+  from Nix (like the host name) are passed there as `vars`, not written into the script. Menus,
+  keybindings and agents call commands by their `rem-*` name.
+- Prefer Omarchy's existing scripts and shell pieces (e.g. `omarchy-notification-send`,
+  `omarchy-menu-select`) over writing our own; write a `rem-*` only when Omarchy has nothing. If a
+  command needs an Omarchy script not yet packaged, add it to `upstreamScripts` in
+  `pkgs/omarchy/default.nix`. Never modify Omarchy's scripts to change their behaviour; write a
+  `rem-*` instead.

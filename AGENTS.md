@@ -1,9 +1,10 @@
 # AGENTS.md
 
 - Write code comments, commit messages and docs in English.
-- Before committing or applying, run `nixos-build` (`nix fmt`, `nix flake check`, `nh os build`,
+- Before committing or applying, run `rem-build` (`nix fmt`, `nix flake check`, `nh os build`,
   `nh home build`). `os/` and `home/` are shared by every host; `nix flake check` evaluates
   every NixOS host.
+- Packages and the user's commands (`rem-*`) are built in `pkgs/`; follow `pkgs/AGENTS.md`.
 - `os/` (NixOS) is for what needs root: services, drivers, disks, kernel, `/etc`, the agents'
   policy. Packages go there too, except those the user wants to update often without a password.
 - `home/` (standalone Home Manager) is for the user's own settings (anything under `~/.config`,
