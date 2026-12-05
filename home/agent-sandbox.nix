@@ -403,7 +403,7 @@ let
         local flake outs
         sha=$(git -C "$repo" rev-parse agente)
         flake="git+file://$repo?rev=$sha"
-        busy "Construyendo los cambios del agente…"
+        busy "Construyendo el sistema…"
         outs=$(${agentSandbox}/bin/agent-sandbox --build nix build --no-link --print-out-paths \
           "$flake#$toplevel" "$flake#$activation" 2>>"$log") ||
           fail "La configuración del agente no se pudo construir."
@@ -449,7 +449,6 @@ let
       }
 
       # Bring the agent's last commit into the user's repo (data only, through a bundle).
-      busy "Preparando los cambios del agente…"
       ${agentSandbox}/bin/agent-sandbox --build \
         git -C ${agentRepoInBuild} bundle create - HEAD >"$state/agente.bundle" 2>>"$log" ||
         fail "No se pudo leer el repo del agente."
