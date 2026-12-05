@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Stub: upstream asks pacman for the version of each app's package, which the launcher shows
+# beside its name. Nix has no per-file package owner to ask, so no versions are listed.
+exit 0

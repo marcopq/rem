@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# NixOS replacement for Omarchy's omarchy-system (no uwsm stop, no shutdown cover,
+# no Arch state files): log out, reboot, reboot to firmware or shut down.
+case ${1:-} in
+  logout) exec uwsm stop ;;
+  reboot) exec systemctl reboot ;;
+  firmware) exec systemctl reboot --firmware-setup ;;
+  shutdown) exec systemctl poweroff ;;
+  *)
+    echo "Usage: omarchy-system <logout|reboot|firmware|shutdown>" >&2
+    exit 2
+    ;;
+esac

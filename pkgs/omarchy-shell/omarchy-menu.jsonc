@@ -1,0 +1,22 @@
+{
+  // Trimmed Omarchy menu for NixOS: replaces upstream's
+  // default/omarchy/omarchy-menu.jsonc, whose other entries drive pacman,
+  // installers, theme switching and Arch-only setup. Same format; see
+  // docs/menu.md in Omarchy. Entries can be added in
+  // ~/.config/omarchy/extensions/omarchy-menu.jsonc.
+
+  // Root Menu
+  "apps": {"icon":"󰀻","label":"Apps","aliases":["app","applications"],"provider":"apps","action":"omarchy-shell omarchy.dock apps"},
+  "learn": {"icon":"󰧑","label":"Learn"},
+  "system": {"icon":"","label":"System","aliases":["power-menu"]},
+
+  // System
+  "system.lock": {"icon":"","label":"Lock","action":"omarchy-system-lock"},
+  "system.suspend": {"icon":"󰒲","label":"Suspend","action":"systemctl suspend"},
+  "system.logout": {"icon":"󰍃","label":"Logout","action":"omarchy-system logout"},
+  "system.reboot": {"icon":"󰜉","label":"Reboot","action":"omarchy-system reboot"},
+  "system.shutdown": {"icon":"󰐥","label":"Shutdown","action":"omarchy-system shutdown"},
+
+  // Learn
+  "learn.keybindings": {"icon":"","label":"Keybindings","action":"omarchy-shell shell summon omarchy.menu '{\"mode\":\"keybindings\"}'"},
+}

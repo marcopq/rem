@@ -39,6 +39,13 @@
 
     # Coding agents (T3 Code, Claude Code), updated daily. No follows: keeps numtide's cache hits.
     llm-agents.url = "github:numtide/llm-agents.nix";
+
+    # Omarchy (MIT): its Quickshell desktop shell, scripts and Hyprland defaults, packaged in
+    # pkgs/omarchy-shell. Pinned to a release tag; bump the tag to update.
+    omarchy = {
+      url = "github:basecamp/omarchy/v4.6.0";
+      flake = false;
+    };
   };
 
   outputs =

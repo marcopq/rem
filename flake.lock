@@ -276,6 +276,23 @@
         "type": "github"
       }
     },
+    "omarchy": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1796403630,
+        "narHash": "sha256-zJhFt/a/eLdMyDadZZiudvQUjaZ+/7/V68avVDZFvbg=",
+        "owner": "basecamp",
+        "repo": "omarchy",
+        "rev": "1b37ae97a9c2f52ed8ad156182f6b6505175d10e",
+        "type": "github"
+      },
+      "original": {
+        "owner": "basecamp",
+        "ref": "v4.6.0",
+        "repo": "omarchy",
+        "type": "github"
+      }
+    },
     "plasma-manager": {
       "inputs": {
         "home-manager": [
@@ -308,6 +325,7 @@
         "nix-cachyos-kernel": "nix-cachyos-kernel",
         "nix-index-database": "nix-index-database",
         "nixpkgs": "nixpkgs_3",
+        "omarchy": "omarchy",
         "plasma-manager": "plasma-manager"
       }
     },
