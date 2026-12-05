@@ -36,52 +36,20 @@ let
     printf '%s\n' "$password"
   '';
 
-  # PreToolUse hook for Bash: blocks commands that are destructive by mistake and logs every
-  # command. Plain text matching, so it is a safety net, not a security boundary.
-  # Exit code 2 blocks the call; stderr is shown to the agent.
-  claudeGuard = pkgs.writeShellApplication {
-    name = "claude-guard";
+  # PreToolUse hook for Bash: blocks commands that are destructive by mistake and logs what it
+  # blocks to $XDG_STATE_HOME/agent-guard.log. Plain text matching, so it is a safety net, not a
+  # security boundary. Exit code 2 blocks the call; stderr is shown to the agent.
+  # The script moves to pkgs/ when the hyprland branch merges.
+  agentGuard = pkgs.writeShellApplication {
+    name = "agent-guard";
     runtimeInputs = with pkgs; [
       jq
+      shfmt
       gnugrep
       coreutils
     ];
     excludeShellChecks = [ "SC2016" ];
-    text = ''
-      cmd=$(jq -r '.tool_input.command // empty')
-      [ -n "$cmd" ] || exit 0
-      log="''${XDG_STATE_HOME:-$HOME/.local/state}/claude-guard.log"
-      mkdir -p "$(dirname "$log")"
-      printf '%s\t%s\n' "$(date -Is)" "''${cmd//$'\n'/ }" >>"$log"
-
-      block() {
-        echo "claude-guard: blocked ($1). Ask the user to run it themselves." >&2
-        exit 2
-      }
-      has() { grep -qiE -- "$1" <<<"$cmd"; }
-
-      has '(^|[^[:alnum:]_.-])(mkfs(\.[[:alnum:]]+)?|wipefs|sgdisk|sfdisk|gdisk|fdisk|parted|blkdiscard|disko|disko-install|cryptsetup|shred)([[:space:]]|$)' &&
-        block "disk tool"
-      has '(^|[[:space:];&|])dd[[:space:]].*of=/dev/' && block "dd to a device"
-      has '>[[:space:]]*/dev/(sd|nvme|disk/)' && block "write to a device"
-      # Disks this host must never touch: old Bazzite, Extra, Almacen (by-id and fs UUIDs).
-      has 'SKC3000S1024G|CT2000P3SSD8|WD10EZEX|2355ce43-568a|e1fb76ac-1a48' && block "protected disk"
-      has '(^|[[:space:];&|])rm[[:space:]]+(-[[:alnum:]-]*[[:space:]]+)*(/|~|\$HOME|/home(/marco)?|/mnt(/[^[:space:]/]+)?|/nix|/etc|/boot)/?\*?([[:space:]]|$)' &&
-        block "rm on a top-level path"
-      has 'btrfs[[:space:]]+(subvolume|subvol|sub)[[:space:]]+(delete|del)|btrfs[[:space:]]+(rescue|device[[:space:]]+(add|remove|delete))|btrfs[[:space:]]+check[[:space:]].*--repair' &&
-        block "destructive btrfs"
-      has 'git([[:space:]]+-[cC][[:space:]]+[^[:space:]]+)*[[:space:]]+push([[:space:]].*)?[[:space:]](--force|--force-with-lease|-f|--mirror|--delete|-d)([[:space:]=]|$)|git[[:space:]].*push[[:space:]].*[[:space:]]\+[^[:space:]]' &&
-        block "force or delete push"
-      has 'gh[[:space:]]+(repo[[:space:]]+(delete|archive|rename)|api[[:space:]].*(-X|--method)[[:space:]]*DELETE|auth[[:space:]]+(token|logout))' &&
-        block "dangerous gh command"
-      has 'gh[[:space:]]+auth[[:space:]]+status([[:space:]].*)?[[:space:]](--show-token|-[[:alpha:]]*t)' &&
-        block "dangerous gh command"
-      # CLI tools and the D-Bus names of the keyring, so qdbus/busctl/gdbus/dbus-send/scripts are
-      # caught too. gh and git still reach it internally.
-      has 'secret-tool|kwallet-query|kwalletcli|org\.kde\.kwalletd|org\.freedesktop\.secrets|org\.freedesktop\.Secret' &&
-        block "secret store"
-      exit 0
-    '';
+    text = builtins.readFile ./agent-guard.sh;
   };
 
   # System-wide Claude Code policy: highest precedence, cannot be overridden by user or
@@ -108,7 +76,7 @@ let
         hooks = [
           {
             type = "command";
-            command = lib.getExe claudeGuard;
+            command = lib.getExe agentGuard;
             timeout = 10;
           }
         ];
