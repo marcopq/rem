@@ -63,10 +63,24 @@
   xdg-terminal-exec,
   libglvnd,
   libgbm,
+  # Desktop plugins & capture tools.
+  curl,
+  ffmpeg,
+  gpu-screen-recorder,
+  gum,
+  hyprpicker,
+  hyprsunset,
+  playerctl,
+  qrencode,
+  tesseract,
+  vips,
+  wtype,
+  zbar,
   # Omarchy's own apps (packaged from inputs.nixarchy in pkgs/default.nix).
   folio,
   omasnap,
   omaview,
+  omarchy-speedtest,
 }:
 
 let
@@ -125,9 +139,22 @@ let
     inotify-tools # the shell watches its plugin dir
     imagemagick # bar text colour over the wallpaper
     xdg-terminal-exec # omarchy-launch-terminal
+    curl # weather
+    ffmpeg # screenrecording and media helpers
+    gpu-screen-recorder # screenrecording
+    gum # floating presentation terminal
+    hyprpicker # color picker
+    hyprsunset # nightlight
+    playerctl # MPRIS media service
+    qrencode # Wi-Fi QR
+    tesseract # OCR capture
+    vips # image-picker thumbnails (vipsthumbnail)
+    wtype # clipboard and emoji paste
+    zbar # QR code capture (zbarimg)
     folio # omarchy-launch-files
     omasnap # omarchy-capture-screenshot
     omaview # image/media viewer
+    omarchy-speedtest # network speedtest panel
   ];
 in
 stdenvNoCC.mkDerivation {

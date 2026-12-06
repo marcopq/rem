@@ -33,6 +33,9 @@ in
     withUWSM = true;
   };
 
+  # Promptless DRM screen recording via setcap wrapper (/run/wrappers/bin/gsr-kms-server).
+  programs.gpu-screen-recorder.enable = true;
+
   # Omarchy's Hyprland config (default/hypr, loaded by home/hyprland/hyprland.lua) and its
   # scripts find everything else through OMARCHY_PATH.
   environment.sessionVariables = {
@@ -82,6 +85,8 @@ in
     ownPkgs.omacalc
     ownPkgs.omasnap
     ownPkgs.omaview
+    pkgs.hyprpicker # color picker invoked directly by Hyprland keybindings
+    pkgs.hyprsunset # nightlight launched by uwsm-app from session PATH
     pkgs.libnotify # notify-send
     pkgs.libsecret # secret-tool
     # gtk-launch: the launcher and dock start apps with `uwsm-app -- gtk-launch <id>.desktop`,

@@ -67,23 +67,14 @@ let
         "omarchy-terminal"
       ];
     };
-    # Everything outside the essential desktop.
+    # Plugins irrelevant to this desktop (coding agents use T3 Code; no laptop battery/fingerprint).
     disabledPlugins = [
       "omarchy.agents"
       "omarchy.local-models"
-      "omarchy.reminders"
-      "omarchy.clipboard"
-      "omarchy.emojis"
-      "omarchy.image-picker"
       "omarchy.dev-gallery"
-      "omarchy.disk-speedtest"
-      "omarchy.speedtest"
-      "omarchy.wifiqr"
       "omarchy.fingerprint"
-      "omarchy.nightlight"
       "omarchy.remote-session"
       "omarchy.battery"
-      "omarchy.media"
     ];
     plugins = [ ];
   };
