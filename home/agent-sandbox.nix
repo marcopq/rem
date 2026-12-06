@@ -1,7 +1,7 @@
 # "desktop-aislado": a bubblewrap sandbox for coding agents, used as a second T3 Code environment.
-# The agent runs as marco but sees a private $HOME, ~/Descargas/agente (rw) and ~/.config (ro,
-# minus app data); no sudo (no_new_privs), filtered D-Bus and Wayland, read-only hyprctl. Builds
-# go through the shared nix-daemon.
+# The agent runs as marco but sees a private $HOME and ~/.config (ro, minus app data); no sudo
+# (no_new_privs), filtered D-Bus and Wayland, read-only hyprctl. Builds go through the shared
+# nix-daemon.
 #
 # ~/nixos-config inside is the agent's own clone (in its private $HOME); the user's repo is
 # mounted read-only as its `origin`. Nothing on the host ever runs in a tree the agent can write.
@@ -45,8 +45,9 @@ let
 
     - `$HOME` is private. `~/nixos-config` is your own clone of the user's config; its `origin` is
       the user's real repo (read-only, `${hostRepoInside}`).
-    - Other real user files: `~/Descargas/agente` (read-write, to exchange files with the user) and
-      `~/.config` (read-only).
+    - The only other real user files are `~/.config` (read-only). The user sends you files as
+      attachments in T3; files you leave in your `$HOME` the user can open from the host (tell
+      them the path).
     - There is no root and `$HOME` is private: `sudo`, `nh os switch` and `nh home switch` cannot
       work here. Don't try them.
     - Links you open (`xdg-open`) open in the user's browser outside the sandbox.
@@ -327,7 +328,7 @@ let
       # inside: use the current generation's store path instead.
       hm_path=$(readlink -f "$U/.local/state/home-manager/gcroots/current-home")/home-path
 
-      mkdir -p "$SBX_HOME" "$R/agent-sandbox" "$U/Descargas/agente"
+      mkdir -p "$SBX_HOME" "$R/agent-sandbox"
       bus="$R/agent-sandbox/bus-$$"
 
       # Filtered session bus, one method at a time. No --talk: talking to a name opens every
@@ -379,11 +380,10 @@ let
       )
       for d in /dev/nvidia*; do args+=(--dev-bind "$d" "$d"); done
       args+=(
-        # Home: private dir with the agent's clone, the user's repo as its origin (ro), the
-        # exchange folder (rw) and ~/.config (ro).
+        # Home: private dir with the agent's clone, the user's repo as its origin (ro) and
+        # ~/.config (ro). The user reaches this home from the host at $SBX_HOME.
         --bind "$SBX_HOME" "$U"
         --ro-bind "$U/nixos-config" ${hostRepoInside}
-        --bind "$U/Descargas/agente" "$U/Descargas/agente"
         --ro-bind "$U/.config" "$U/.config"
       )
       # App data in ~/.config the agent has no use for (cookies, T3 Desktop's backend state).
