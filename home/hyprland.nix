@@ -51,6 +51,7 @@ let
           { id = "omarchy.bluetooth"; }
           { id = "omarchy.audio"; }
           { id = "omarchy.network"; }
+          { id = "omarchy.monitor"; }
           { id = "omarchy.power"; }
         ];
       };

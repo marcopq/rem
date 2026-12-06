@@ -114,6 +114,11 @@ let
     "omarchy-hyprland-monitor-scaling"
     "omarchy-hyprland-monitor-layout"
     "omarchy-hyprland-monitor-persist"
+    # Display panel in the bar (omarchy.monitor)
+    "omarchy-monitor-state"
+    "omarchy-hyprland-monitor-resolution"
+    "omarchy-hyprland-monitor-rotate"
+    "omarchy-display-text-size"
     # Network, Bluetooth, power profiles
     "omarchy-network-status"
     "omarchy-network-wifi"
