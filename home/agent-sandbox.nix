@@ -12,12 +12,12 @@
 #
 # Applying a config change: `nixos-apply` (inside) starts the user service of the same name. On the
 # host it copies the agent's last commit into the user's repo as branch `agente` (git bundle),
-# builds exactly that commit (system and Home Manager) in a minimal sandbox and asks the user in a
-# KDE dialog (summary of installed programs, review and edit in Zed). Applying a system change needs
-# the password (KDE dialog), a Home Manager change does not; afterwards `main` fast-forwards to
-# `agente`.
+# builds exactly that commit (system and Home Manager) in a minimal sandbox and asks the user in an
+# Omarchy notification (review in Zed with a summary of installed programs, apply, cancel).
+# Applying a system change needs the password (Omarchy's polkit prompt), a Home Manager change does
+# not; afterwards `main` fast-forwards to `agente`.
 #
-# A Home Manager module, so the sandbox and its T3 and Claude update without the password.
+# A Home Manager module, so the sandbox and its T3 and agents update without the password.
 {
   config,
   pkgs,
@@ -64,7 +64,7 @@ let
     2. Make the change and run `rem-build` (formats, checks and builds the configuration).
     3. Commit it. `nixos-apply` only applies committed changes.
     4. Summarize for the user what changes and why.
-    5. Run `nixos-apply`. The user reviews the change in a KDE dialog, may edit it in Zed, and
+    5. Run `nixos-apply`. The user reviews the change (a notification, then Zed), may edit it, and
        types the password if the system changes (not for `home/`-only changes); the command waits
        and prints the result. If the user cancels, ask what to change instead of retrying. If it was
        applied, run `git pull --rebase` (it picks up any edits the user made).
@@ -263,25 +263,19 @@ let
       bus="$R/agent-sandbox/bus-$$"
 
       # Filtered session bus, one method at a time. No --talk: talking to a name opens every
-      # object of the process that owns it (e.g. KWin and plasmashell scripting).
+      # object of the process that owns it (e.g. the shell's own interfaces).
       xdg-dbus-proxy "''${DBUS_SESSION_BUS_ADDRESS:-unix:path=$R/bus}" "$bus" --filter \
-        --call='org.kde.KWin.ScreenShot2=org.kde.KWin.ScreenShot2.*@/org/kde/KWin/ScreenShot2' \
-        --call='org.kde.KWin.ScreenShot2=org.freedesktop.DBus.Properties.Get@/org/kde/KWin/ScreenShot2' \
-        --call='org.kde.KWin.ScreenShot2=org.freedesktop.DBus.Introspectable.Introspect@/org/kde/KWin/ScreenShot2' \
         --call='org.freedesktop.Notifications=org.freedesktop.Notifications.*@/org/freedesktop/Notifications' \
         --call='org.freedesktop.systemd1=org.freedesktop.systemd1.Unit.Start@${applyUnitPath}' \
         --call='org.freedesktop.systemd1=org.freedesktop.DBus.Properties.Get@/org/freedesktop/systemd1/job/*' \
         --call='org.freedesktop.portal.Desktop=org.freedesktop.portal.OpenURI.OpenURI@/org/freedesktop/portal/desktop' \
-        --call='org.freedesktop.portal.Desktop=org.freedesktop.DBus.Introspectable.Introspect@/org/freedesktop/portal/desktop' \
-        --own=org.kde.spectacle \
-        --own='org.kde.spectacle.*' &
+        --call='org.freedesktop.portal.Desktop=org.freedesktop.DBus.Introspectable.Introspect@/org/freedesktop/portal/desktop' &
       proxy_pid=$!
 
       # Wayland through a proxy that passes only the basic protocols (windows, clipboard, the
-      # user's input). KWin offers any directly connected client privileged ones too, such as
-      # org_kde_kwin_fake_input, which would let the agent click and type in the user's windows.
-      # No GPU buffers (dmabuf) through it; if the sandbox ever needs them (games), a socket made
-      # with wp_security_context_v1 also makes KWin hide the privileged protocols.
+      # user's input). Hyprland offers any directly connected client privileged ones too (virtual
+      # keyboard and pointer, screen capture), which would let the agent type into the user's
+      # windows or read the screen. No GPU buffers (dmabuf) through it.
       wl="$R/agent-sandbox/wayland-$$"
       wayland-proxy-virtwl --wayland-display="$wl" &
       wl_pid=$!
@@ -351,18 +345,9 @@ let
     '';
   };
 
-  # Password dialog for the switch: the command is fixed by this service (only the generation the
-  # user just reviewed varies), so a plain message instead of the command. On Cancel it prints
-  # nothing (kdialog prints an empty line, a wrong password for sudo), so sudo stops.
-  applyAskpass = pkgs.writeShellScript "nixos-apply-askpass" ''
-    password=$(${pkgs.kdePackages.kdialog}/bin/kdialog --title "sudo" --password \
-      "Aplicar los cambios al sistema.") || exit 1
-    printf '%s\n' "$password"
-  '';
-
-  # Root part of nixos-apply, run with sudo: the same two steps nixos-rebuild switch ends with
+  # Root part of nixos-apply, run with pkexec: the same two steps nixos-rebuild switch ends with
   # (register the generation, activate it), with the running system's nix. systemd-run keeps it
-  # going if the dialog or the session goes away.
+  # going if the prompt or the session goes away. pkexec clears the environment: absolute paths.
   applySwitch = pkgs.writeShellScript "nixos-apply-switch" ''
     exec ${pkgs.systemd}/bin/systemd-run --collect --quiet --pipe --wait --service-type=exec \
       --unit=nixos-apply-switch ${pkgs.bash}/bin/bash -c \
@@ -370,11 +355,15 @@ let
       nixos-apply-switch "$1"
   '';
 
-  # Host side of nixos-apply (user service, KDE dialogs). Ends with a RESULT= line in the journal,
-  # where the client reads it together with the rest of the output.
+  # Host side of nixos-apply (user service). Asks through Omarchy's notifications (buttons), shows
+  # the summary and the change in Zed, and gets root through pkexec (Omarchy's polkit prompt). Ends
+  # with a RESULT= line in the journal, where the client reads it with the rest of the output.
   applyUi = pkgs.writeShellApplication {
     name = "nixos-apply-ui";
-    excludeShellChecks = [ "SC2024" ]; # the log is the user's, written by the user
+    excludeShellChecks = [
+      "SC2024" # the log is the user's, written by the user
+      "SC2016" # the error notification's script expands its own arguments
+    ];
     runtimeInputs = with pkgs; [
       git
       coreutils
@@ -383,7 +372,7 @@ let
       gawk
       systemd
       nix
-      kdePackages.kdialog
+      libnotify
     ];
     text = ''
       repo=$HOME/nixos-config
@@ -391,6 +380,7 @@ let
       wt=$state/review # the user's review checkout (git worktree of the user's repo)
       log=$state/log
       title="Cambios del agente"
+      summary_file=$state/RESUMEN.md
       toplevel="nixosConfigurations.${hostName}.config.system.build.toplevel"
       activation="homeConfigurations.\"marco@${hostName}\".activationPackage"
       # Home Manager's current generation (the link its activation updates).
@@ -398,16 +388,26 @@ let
       mkdir -p "$state"
       : >"$log"
 
-      # Progress as a short notification (kdialog --progressbar exits with an error on Plasma 6).
-      busy() { kdialog --title "$title" --passivepopup "$1" 10 >/dev/null 2>&1 & }
+      # Omarchy's notifications. Progress replaces the previous progress notification.
+      notify_id=0
+      notify() {
+        notify_id=$(notify-send --app-name="$title" --print-id --replace-id="$notify_id" \
+          "$@" "$title" "$body" 2>/dev/null) || notify_id=0
+      }
+      busy() { body=$1 notify --urgency=low; }
+      # Opens Zed in its own scope: processes left in this service are killed when it ends.
+      zed() { systemd-run --user --scope --collect --quiet ${pkgs.zed-editor}/bin/zeditor "$@" >/dev/null 2>&1 || true; }
       # Text from the agent's commits and the build: no control characters (terminal escapes).
       clean() { LC_ALL=C tr -d '\000-\010\013-\037\177'; }
-      html() { clean | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g'; }
       fail() {
-        details=$(tail -n 40 "$log" | clean)
-        printf '%s\n%s\n' "$1" "$details"
+        printf '%s\n' "$1"
+        tail -n 40 "$log" | clean
         echo "RESULT=failed"
-        kdialog --title "$title" --detailederror "$1" "$details" || true
+        # The log outlives the run; the button opens it, without keeping the agent waiting.
+        cp "$log" "$state/error.log"
+        systemd-run --user --collect --quiet ${pkgs.bash}/bin/bash -c '
+          [ "$(notify-send --app-name="$1" --urgency=critical --wait --action=log="Ver registro" "$1" "$2")" = log ] &&
+            exec ${pkgs.zed-editor}/bin/zeditor "$3"' nixos-apply-error "$title" "$1" "$state/error.log" || true
         exit 1
       }
       cleanup() {
@@ -454,39 +454,61 @@ let
           fail "La construcción no devolvió una generación de Home Manager."
       }
 
+      # Writes the full summary to $summary_file (opened in Zed with the change) and a short one
+      # to $body (the notification). $1: a note for the top of both, or empty.
       summary() {
-        local commits files sensitive kernel_old kernel_new home_old changes
-        commits=$(git -C "$repo" log --format=%s main..agente | head -n 8 | cut -c1-100 | html)
+        local commits files sensitive kernel_old kernel_new home_old changes system apps
+        commits=$(git -C "$repo" log --format=%s main..agente | head -n 8 | cut -c1-100 | clean)
         files=$(git -C "$repo" diff --name-only main agente)
-        sensitive=$(grep -E '^(\.mcp\.json|\.claude/|\.zed/|AGENTS\.md|CLAUDE\.md|home/agent-sandbox\.nix|home/agents\.nix|os/agents\.nix)' <<<"$files" | html || true)
+        sensitive=$(grep -E '^(\.mcp\.json|\.agents/|\.claude/|\.zed/|AGENTS\.md|CLAUDE\.md|home/agent-sandbox\.nix|home/agents\.nix|os/agents\.nix)' <<<"$files" | clean || true)
         home_old=$(readlink -f "$home_current" || true)
-
-        text="<html>$1"
-        text+="<b>Commits:</b><br>''${commits:-(ninguno nuevo)}<br><br>"
-        text+="<b>Archivos cambiados:</b> $(grep -c . <<<"$files" || true)<br><br>"
-        text+="<b>Sistema:</b><br>"
-        if [ "$out" = "$(readlink -f /run/current-system)" ]; then
-          text+="Sin cambios.<br>"
-        else
-          changes=$(program_changes /run/current-system/sw "$out/sw" | html)
-          text+="''${changes:-Sin cambios de programas.}<br>"
-          kernel_old=$(basename "$(dirname "$(readlink -f /run/current-system/kernel)")" | cut -d- -f2-)
-          kernel_new=$(basename "$(dirname "$(readlink -f "$out/kernel")")" | cut -d- -f2-)
-          if [ "$kernel_old" != "$kernel_new" ]; then
-            text+="<b>Kernel:</b> ''${kernel_old#*-} → ''${kernel_new#*-}<br>"
+        {
+          echo "# $title"
+          echo
+          [ -z "$1" ] || printf '_%s_\n\n' "$1"
+          if [ -n "$sensitive" ]; then
+            echo "**⚠ Cambia la configuración de agentes o de Zed:**"
+            echo
+            awk '{ print "- " $0 }' <<<"$sensitive"
+            echo
           fi
-        fi
-        text+="<br><b>Apps:</b><br>"
-        if [ "$home_out" = "$home_old" ]; then
-          text+="Sin cambios.<br>"
-        else
-          changes=$(program_changes "$home_old/home-path" "$home_out/home-path" | html)
-          text+="''${changes:-Sin cambios de programas.}<br>"
-        fi
-        if [ -n "$sensitive" ]; then
-          text+="<br><font color=red><b>⚠ Cambia la configuración de agentes o de Zed:</b><br>$sensitive</font><br>"
-        fi
-        text="''${text//$'\n'/<br>}</html>"
+          echo "## Commits"
+          echo
+          if [ -n "$commits" ]; then awk '{ print "- " $0 }' <<<"$commits"; else echo "(ninguno nuevo)"; fi
+          echo
+          echo "Archivos cambiados: $(grep -c . <<<"$files" || true)"
+          echo
+          echo "## Sistema"
+          echo
+          if [ "$out" = "$(readlink -f /run/current-system)" ]; then
+            system="sin cambios"
+            echo "Sin cambios."
+          else
+            system="cambia (pide contraseña)"
+            changes=$(program_changes /run/current-system/sw "$out/sw" | clean)
+            echo "''${changes:-Sin cambios de programas.}" | awk '{ print "    " $0 }'
+            kernel_old=$(basename "$(dirname "$(readlink -f /run/current-system/kernel)")" | cut -d- -f2-)
+            kernel_new=$(basename "$(dirname "$(readlink -f "$out/kernel")")" | cut -d- -f2-)
+            if [ "$kernel_old" != "$kernel_new" ]; then
+              echo
+              echo "**Kernel:** ''${kernel_old#*-} → ''${kernel_new#*-}"
+            fi
+          fi
+          echo
+          echo "## Apps"
+          echo
+          if [ "$home_out" = "$home_old" ]; then
+            apps="sin cambios"
+            echo "Sin cambios."
+          else
+            apps="cambian"
+            changes=$(program_changes "$home_old/home-path" "$home_out/home-path" | clean)
+            echo "''${changes:-Sin cambios de programas.}" | awk '{ print "    " $0 }'
+          fi
+        } >"$summary_file"
+        body="Sistema: $system. Apps: $apps."
+        [ -z "$sensitive" ] || body+=" ⚠ Cambia la configuración de agentes."
+        [ -z "$1" ] || body="$1 $body"
       }
 
       # Bring the agent's last commit into the user's repo (data only, through a bundle).
@@ -508,12 +530,13 @@ let
       build
       summary ""
       while true; do
-        choice=0
-        # The default button (Enter) only opens Zed; applying needs a click on "Aplicar".
-        kdialog --title "$title" --yes-label "Revisar en Zed" --no-label "Aplicar" \
-          --cancel-label "Cancelar" --yesnocancel "$text" || choice=$?
+        # A notification that stays until answered. No default: applying needs the click on
+        # "Aplicar"; closing the notification cancels.
+        choice=$(notify-send --app-name="$title" --urgency=critical --wait \
+          --action=review="Revisar en Zed" --action=apply="Aplicar" --action=cancel="Cancelar" \
+          "$title" "$body" 2>>"$log") || choice=
         case "$choice" in
-          1)
+          apply)
             # Edits made in Zed become a commit on top of the agent's, then rebuild and ask again.
             git -C "$wt" add -A
             tree=$(git -C "$wt" write-tree)
@@ -521,25 +544,23 @@ let
               edit=$(git -C "$repo" commit-tree "$tree" -p agente -m "Edits made while reviewing the agent's change")
               git -C "$repo" update-ref refs/heads/agente "$edit"
               build
-              summary "<i>Incluye tus cambios hechos en Zed.</i><br><br>"
+              summary "Incluye tus cambios hechos en Zed."
               continue
             fi
             break
             ;;
-          0)
+          review)
             # Project settings in .zed/ can make Zed run commands: then show only the diff.
             if git -C "$repo" diff --name-only main agente | grep -q '^\.zed/'; then
               git -C "$repo" diff main agente >"$state/cambios.diff"
-              target=$state/cambios.diff
+              zed "$summary_file" "$state/cambios.diff"
             else
-              target=$wt
+              zed "$wt" "$summary_file"
             fi
-            # Own scope: processes left in this service are killed when it ends.
-            systemd-run --user --scope --collect --quiet \
-              ${pkgs.zed-editor}/bin/zeditor "$target" >/dev/null 2>&1 || true
             ;;
           *)
             echo "RESULT=cancelled"
+            body="Cancelado." notify --urgency=low --expire-time=5000
             exit 0
             ;;
         esac
@@ -549,7 +570,11 @@ let
       # activation keeps this service running (X-RestartIfChanged=false below).
       done_msg="Sin cambios que aplicar."
       if [ "$out" != "$(readlink -f /run/current-system)" ]; then
-        /run/wrappers/bin/sudo -A ${applySwitch} "$out" >>"$log" 2>&1 ||
+        busy "Aplicando…"
+        # The label Omarchy's prompt shows for this command (its next pkexec prompt, within 60 s).
+        /run/current-system/sw/bin/omarchy-shell -q omarchy.polkit expect \
+          "${applySwitch} $out" "Aplicar los cambios del agente al sistema" >/dev/null 2>&1 || true
+        /run/wrappers/bin/pkexec ${applySwitch} "$out" >>"$log" 2>&1 ||
           fail "No se pudo aplicar la configuración del sistema."
         done_msg="Configuración aplicada."
       fi
@@ -566,10 +591,11 @@ let
       if [ "$(git -C "$repo" symbolic-ref --short -q HEAD)" != main ]; then
         git -C "$repo" update-ref refs/heads/main agente
       elif ! git -C "$repo" merge --ff-only --quiet agente 2>>"$log"; then
-        kdialog --title "$title" --sorry "Aplicado, pero no pude avanzar main a 'agente' (¿cambios sin commitear en ~/nixos-config?)." || true
+        body="Aplicado, pero no pude avanzar main a 'agente' (¿cambios sin commitear en ~/nixos-config?)." \
+          notify --urgency=critical
         exit 0
       fi
-      kdialog --title "$title" --passivepopup "$done_msg" 5 || true
+      body=$done_msg notify --urgency=normal --expire-time=5000
     '';
   };
 in
@@ -627,7 +653,6 @@ in
     };
     Service = {
       Type = "oneshot";
-      Environment = [ "SUDO_ASKPASS=${applyAskpass}" ];
       ExecStart = "${applyUi}/bin/nixos-apply-ui";
       TimeoutStartSec = "1h";
     };

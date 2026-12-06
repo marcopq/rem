@@ -1,5 +1,7 @@
-# Guardrails for the coding agents on this host (T3 Code + Claude Code, installed by home/agents.nix),
-# root-owned so agents cannot change them without the password.
+# Guardrails for the coding agents on this host (T3 Code with Claude Code and Antigravity, installed
+# by home/agents.nix), root-owned so agents cannot change them without the password.
+# Root goes through pkexec: Omarchy's polkit agent asks the user for the password and shows the
+# command and which agent asked, so the password never passes through the agent.
 # Agents run as marco with full access to the session (screenshots, D-Bus, GPU, journal).
 # The guardrails catch mistakes and keep root a human decision; they are not a sandbox.
 {
@@ -9,33 +11,6 @@
 }:
 
 let
-  # sudo -A / nh run this; the password goes from a KDE dialog straight to sudo, never through
-  # the agent. The dialog shows the command that asked for root.
-  agentAskpass = pkgs.writeShellScriptBin "agent-askpass" ''
-    # The command that asked for root: sudo (the parent, shown by name) and its arguments.
-    mapfile -d "" -t args < /proc/$PPID/cmdline
-    request="sudo ''${args[*]:1}"
-    # nh passes its whole environment plus a JSON request: show only what the request asks for.
-    for i in "''${!args[@]}"; do
-      if [ "''${args[$i]}" = __privileged ]; then
-        op=$(${pkgs.jq}/bin/jq -er '.op | to_entries[0] | "\(.value.action // .key) \(.value.system // "")"' \
-          <<<"''${args[$((i + 1))]:-}" 2>/dev/null) && request="nh: $op"
-      fi
-    done
-    # Store paths without their hashes. Very long commands show their start and end, so nothing
-    # at the end is hidden.
-    request=$(${pkgs.gnused}/bin/sed -E 's#/nix/store/[a-z0-9]{32}-##g' <<<"$request")
-    if [ ''${#request} -gt 800 ]; then
-      request="''${request:0:400} [… $((''${#request} - 800)) characters omitted …] ''${request: -400}"
-    fi
-    request=$(${pkgs.gnused}/bin/sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g' <<<"$request")
-    # kdialog prints an empty line on Cancel, which sudo takes as a wrong password (and asks
-    # twice more). Printing nothing makes sudo stop.
-    password=$(${pkgs.kdePackages.kdialog}/bin/kdialog --title "sudo" --password \
-      "<html>Run as root:<br><br><b>$request</b></html>") || exit 1
-    printf '%s\n' "$password"
-  '';
-
   # PreToolUse hook for Bash: blocks commands that are destructive by mistake and logs what it
   # blocks to $XDG_STATE_HOME/agent-guard.log. Plain text matching, so it is a safety net, not a
   # security boundary. Exit code 2 blocks the call; stderr is shown to the agent.
@@ -57,14 +32,10 @@ let
   claudeManagedSettings = {
     # User/project hooks cannot auto-approve what this policy wants asked or blocked.
     allowManagedHooksOnly = true;
-    env = {
-      NH_SUDO_ASKPASS = lib.getExe agentAskpass;
-      SUDO_ASKPASS = lib.getExe agentAskpass;
-    };
     permissions = {
       deny = [
         "Read(~/.ssh/**)"
-        "Read(~/.local/share/kwalletd/**)"
+        "Read(~/.local/share/keyrings/**)"
         "Read(~/.config/BraveSoftware/**)"
       ];
       # No "bypass permissions" mode (--dangerously-skip-permissions) for any Claude.
@@ -90,7 +61,10 @@ in
     extra-trusted-public-keys = [ "niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g=" ];
   };
 
-  environment.systemPackages = [ agentAskpass ];
+  # pkexec for the agents (and nh, below): Omarchy's polkit agent shows the prompt.
+  security.polkit.enablePkexecWrapper = true;
+  # nh's default order would pick sudo, which prompts on a terminal the agents don't have.
+  environment.sessionVariables.NH_ELEVATION_STRATEGY = "/run/wrappers/bin/pkexec";
 
   # Runtimes that T3 Code downloads itself (e.g. Antigravity) are generic Linux binaries.
   programs.nix-ld.enable = true;
