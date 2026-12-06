@@ -1,7 +1,7 @@
 # "desktop-aislado": a bubblewrap sandbox for coding agents, used as a second T3 Code environment.
 # The agent runs as marco but sees a private $HOME, ~/Descargas/agente (rw) and ~/.config (ro,
-# minus app data); no sudo (no_new_privs), filtered D-Bus and Wayland. Builds go through the shared
-# nix-daemon.
+# minus app data); no sudo (no_new_privs), filtered D-Bus and Wayland, read-only hyprctl. Builds
+# go through the shared nix-daemon.
 #
 # ~/nixos-config inside is the agent's own clone (in its private $HOME); the user's repo is
 # mounted read-only as its `origin`. Nothing on the host ever runs in a tree the agent can write.
@@ -35,8 +35,9 @@ let
   hostRepoInside = rem.hostRepoInside; # the user's repo, read-only, inside the sandbox
   agentRepoInBuild = "/run/agent-repo"; # the agent's clone, read-only, inside the build sandbox
 
-  # Instructions only the sandboxed Claude reads (user-level CLAUDE.md in the sandbox $HOME).
-  sandboxInstructions = pkgs.writeText "CLAUDE.md" ''
+  # Instructions for the sandboxed agents: Claude reads ~/.claude/CLAUDE.md, Gemini (Antigravity,
+  # through T3) ~/.gemini/AGENTS.md, both in the sandbox $HOME.
+  sandboxInstructions = pkgs.writeText "AGENTS.md" ''
     # Sandbox environment (`desktop-aislado`)
 
     You run inside a bubblewrap sandbox on the user's NixOS PC `desktop`, defined in
@@ -49,6 +50,9 @@ let
     - There is no root and `$HOME` is private: `sudo`, `nh os switch` and `nh home switch` cannot
       work here. Don't try them.
     - Links you open (`xdg-open`) open in the user's browser outside the sandbox.
+    - `hyprctl` is read-only here: queries (`clients`, `monitors`, `workspaces`, `activewindow`,
+      `activeworkspace`, `configerrors`, `getoption`) work; actions (`dispatch`, `keyword`,
+      `reload`, ...) are refused. Ask the user to do those.
     - If these limits stop you from finishing a task, tell the user what is blocked and why. Don't
       look for a way around them.
 
@@ -65,7 +69,7 @@ let
        and prints the result. If the user cancels, ask what to change instead of retrying. If it was
        applied, run `git pull --rebase` (it picks up any edits the user made).
     6. Applying restarts this sandbox's server when the change touches the sandbox (often: a new
-       Claude Code), which interrupts your turn. If `nixos-apply` was interrupted, don't run it
+       agent version), which interrupts your turn. If `nixos-apply` was interrupted, don't run it
        again: read its result with
        `journalctl --user -q -o cat SYSLOG_IDENTIFIER=nixos-apply-ui --since -1h`.
 
@@ -78,7 +82,8 @@ let
   );
 
   # Inside the sandbox, before the T3 server: apply the host's Claude preferences (keeping keys
-  # changed inside), the sandbox instructions, and clone the repo the first time.
+  # changed inside), the sandbox instructions for Claude and Gemini, and clone the repo the first
+  # time.
   # Usage: agent-sandbox-seed <command> [args...]
   seedSandbox = pkgs.writeShellApplication {
     name = "agent-sandbox-seed";
@@ -97,6 +102,7 @@ let
         echo "agent-sandbox-seed: invalid ~/.claude/settings.json, left as is" >&2
       fi
       install -m 644 ${sandboxInstructions} "$dir/CLAUDE.md"
+      install -D -m 644 ${sandboxInstructions} "$HOME/.gemini/AGENTS.md"
 
       # --no-hardlinks: hard-linked objects would let the clone write into the user's repo.
       if [ ! -e "$HOME/nixos-config/.git" ]; then
@@ -165,6 +171,43 @@ let
       agentT3code
     ];
   };
+
+  # Read-only hyprctl for the sandbox, run on the host: listens on its own socket and passes a
+  # request to Hyprland's only if it is one of a few queries. Anything else (dispatch, keyword,
+  # reload, batches) never reaches Hyprland: dispatch can run any program outside the sandbox.
+  # Usage: hyprctl-readonly <hyprland socket> <socket to create>
+  hyprctlReadonly = pkgs.writers.writePython3Bin "hyprctl-readonly" { } ''
+    import re
+    import socket
+    import socketserver
+    import sys
+
+    real, path = sys.argv[1], sys.argv[2]
+
+    # hyprctl sends one request per connection: "<flags>/<command> [arg]",
+    # e.g. "j/clients" or "/getoption misc:vrr". Only the j (JSON) flag.
+    QUERIES = "clients|monitors|workspaces|activewindow|activeworkspace"
+    ALLOWED = re.compile(
+        rb"j?/(?:(?:" + QUERIES.encode() + rb"|configerrors)"
+        rb"|getoption [A-Za-z0-9:._-]{1,100})"
+    )
+
+
+    class Handler(socketserver.BaseRequestHandler):
+        def handle(self):
+            request = self.request.recv(8192)
+            if not ALLOWED.fullmatch(request):
+                self.request.sendall(b"agent-sandbox: hyprctl is read-only here")
+                return
+            with socket.socket(socket.AF_UNIX) as hyprland:
+                hyprland.connect(real)
+                hyprland.sendall(request)
+                while chunk := hyprland.recv(65536):
+                    self.request.sendall(chunk)
+
+
+    socketserver.ThreadingUnixStreamServer(path, Handler).serve_forever()
+  '';
 
   # Runs a command inside the sandbox: agent-sandbox [--build] <command> [args...]
   # --build: minimal sandbox used by nixos-apply on the host: no D-Bus, display or GPU, an empty
@@ -242,8 +285,20 @@ let
       wl="$R/agent-sandbox/wayland-$$"
       wayland-proxy-virtwl --wayland-display="$wl" &
       wl_pid=$!
-      trap 'kill $proxy_pid $wl_pid 2>/dev/null; rm -f "$bus" "$wl"' EXIT
-      for _ in $(seq 50); do [ -S "$bus" ] && [ -S "$wl" ] && break; sleep 0.1; done
+
+      # hyprctl through hyprctl-readonly (queries only), when running under Hyprland.
+      sig=''${HYPRLAND_INSTANCE_SIGNATURE:-}
+      hypr="$R/agent-sandbox/hypr-$$"
+      hypr_pid=
+      if [ -n "$sig" ] && [ -S "$R/hypr/$sig/.socket.sock" ]; then
+        ${hyprctlReadonly}/bin/hyprctl-readonly "$R/hypr/$sig/.socket.sock" "$hypr" &
+        hypr_pid=$!
+      fi
+      trap 'kill $proxy_pid $wl_pid $hypr_pid 2>/dev/null; rm -f "$bus" "$wl" "$hypr"' EXIT
+      for _ in $(seq 50); do
+        [ -S "$bus" ] && [ -S "$wl" ] && { [ -z "$hypr_pid" ] || [ -S "$hypr" ]; } && break
+        sleep 0.1
+      done
 
       args+=(
         --ro-bind /sys /sys
@@ -266,12 +321,20 @@ let
         if [ -d "$U/.config/$d" ]; then args+=(--tmpfs "$U/.config/$d"); fi
       done
       args+=(
-        # Runtime dir: only the filtered Wayland and session bus, and PipeWire.
+        # Runtime dir: only the filtered Wayland, session bus and hyprctl, and PipeWire.
         --tmpfs "$R" --chmod 0700 "$R"
         --ro-bind "$wl" "$R/wayland-0"
         --ro-bind-try "$R/pipewire-0" "$R/pipewire-0"
         --ro-bind-try "$R/pulse" "$R/pulse"
         --ro-bind "$bus" "$R/bus"
+      )
+      if [ -n "$hypr_pid" ]; then
+        args+=(
+          --ro-bind "$hypr" "$R/hypr/$sig/.socket.sock"
+          --setenv HYPRLAND_INSTANCE_SIGNATURE "$sig"
+        )
+      fi
+      args+=(
         --setenv PATH "${sandboxBin}/bin:$hm_path/bin:/run/current-system/sw/bin"
         --setenv XDG_RUNTIME_DIR "$R"
         --setenv WAYLAND_DISPLAY wayland-0
