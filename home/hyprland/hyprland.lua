@@ -112,6 +112,12 @@ o.rebind("SUPER + F", "Full-width column", function()
   resize_column(full and "colresize 0.5" or "colresize 1")
 end)
 
+-- Proton games (steam_app_<id> from Steam, steam_proton from other launchers) each open alone on
+-- the next empty workspace: Hyprland allows one fullscreen window per workspace, so any other
+-- window focused there (Alt+Tab, Super+arrow, a second game) would take fullscreen from the game.
+-- Matched by class: Omarchy's "game" tag (apps/games.lua) is set too late to pick the workspace.
+o.window("^(steam_app_\\d+|steam_proton)$", { workspace = "emptyn" })
+
 -- The cursor theme os/hyprland.nix installs (GTK gets it from dconf, home/hyprland.nix).
 hl.env("XCURSOR_THEME", "Bibata-Modern-Classic")
 
