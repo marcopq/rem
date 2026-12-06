@@ -1,4 +1,4 @@
-# NVIDIA proprietary driver (Wayland/KDE). Built against boot.kernelPackages (CachyOS).
+# NVIDIA proprietary driver (Wayland, Hyprland). Built against boot.kernelPackages (CachyOS).
 { ... }:
 
 {

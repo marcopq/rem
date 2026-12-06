@@ -4,7 +4,7 @@
     enable = true;
     keyboards.default = {
       # Every keyboard except the MX Master mouse, which also announces itself as a keyboard
-      # (its side buttons are rebound in Plasma's mouse settings instead).
+      # (its side buttons keep their default Back/Forward).
       ids = [
         "*"
         "-046d:4082"

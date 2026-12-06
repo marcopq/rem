@@ -2,8 +2,9 @@
 
 # nixos-config
 
-Declarative NixOS configuration (`nixos-unstable`) with flakes: Plasma 6 + Konveyor (tiling),
-CachyOS kernel (LTO, x86-64-v3), standalone Home Manager + plasma-manager, Steam with Proton-CachyOS.
+Declarative NixOS configuration (`nixos-unstable`) with flakes: Hyprland with Omarchy's shell and
+apps, CachyOS kernel (LTO, x86-64-v3), standalone Home Manager, Steam with Proton-CachyOS, and coding
+agents (T3 Code with Claude Code and Antigravity) on the host and in a sandbox.
 
 ## Structure
 
@@ -12,17 +13,19 @@ flake.nix                 mkHost / mkHome: output = hostname (marco@hostname for
 os/                       shared system modules (each host picks which ones it imports)
   base.nix                  boot, locale, nix, audio, user marco, git + gh
   cachyos.nix               CachyOS kernel + lantian binary cache + ananicy-cpp
-  plasma.nix                Plasma 6 + plasma-login-manager + Konveyor
+  hyprland.nix              Hyprland + Omarchy's shell, login screen and apps
   gaming.nix                Steam + proton-cachyos + MangoHud
   nvidia.nix                NVIDIA driver (open kernel modules)
   ssh.nix                   OpenSSH, key-only
-  agents.nix                guardrails for coding agents (askpass, Claude policy, guard hook)
+  agents.nix                guardrails for coding agents (pkexec, Claude policy, guard hook)
   keyd.nix                  key remapping (Caps Lock = Esc/Super, ç = /) (desktop)
 home/                     Home Manager for marco: own settings + apps updated without a password
-  default.nix, plasma.nix   every host
-  agents.nix                T3 Code + Claude Code (desktop)
+  default.nix               every host
+  hyprland.nix, hyprland/   Hyprland config on top of Omarchy's, theme, files the desktop reads
+  gaming.nix                MangoHud settings
+  agents.nix                T3 Code + Claude Code + Antigravity (desktop)
   agent-sandbox.nix         sandboxed T3 environment + nixos-apply (desktop)
-dotfiles/                 colors, Konsole, Konveyor, wallpaper
+pkgs/                     the flake's own packages (Omarchy, Folio, Omasnap) and rem-* commands
 hosts/
   nixos-vm/                 test VM (passwordless sudo, initial password, the VM's key)
   desktop/                  PC: i5-13400F + RTX 4060
@@ -45,10 +48,11 @@ nix flake check           # run before committing
 > Flakes inside a git repo **only see files tracked by git**. If you create a new file,
 > `git add` it before rebuilding (otherwise it fails with "path does not exist").
 
-- `programs.plasma` settings (plasma-manager) are rewritten on every rebuild, undoing changes made
-  in System Settings. Use `kdeDefaults` in `home/plasma.nix` for values that should only be defaults.
-- Konveyor's config is edited live in `~/.config/konveyor/config.kdl`; copy it back to
-  `dotfiles/konveyor/` to keep a change in the repo.
+- Files the desktop rewrites itself (the shell's layout, keyboard layout, …) are only seeded by
+  `home/hyprland.nix`: changes made in the desktop survive a rebuild. Delete one to get the default
+  back.
+- Root for coding agents goes through `pkexec`: Omarchy's password prompt shows the command and
+  which agent asked.
 
 ## Installing on the PC (`desktop`)
 
@@ -165,17 +169,15 @@ nh home switch
 
 #### GitHub CLI (`gh`) and `git push`
 
-Log in **in Konsole inside the Plasma session**, not over SSH: only there can `gh` reach KWallet
-and store the token encrypted. Over SSH it falls back to plain text in `~/.config/gh/hosts.yml`.
+Log in **in a terminal inside the Hyprland session**, not over SSH: only there can `gh` reach
+gnome-keyring and store the token encrypted. Over SSH it falls back to plain text in
+`~/.config/gh/hosts.yml`.
 
 ```sh
 gh auth login      # GitHub.com → HTTPS → Login with a web browser (open the URL, enter the code)
 gh auth status     # must say: Logged in to github.com account <user> (keyring)
 cd ~/nixos-config && git push
 ```
-
-If KWallet asks to create a wallet, use the same password as your user account so it unlocks
-automatically at login.
 
 #### Commit the detected hardware
 

@@ -137,8 +137,8 @@ has 'gh[[:space:]]+(repo[[:space:]]+(delete|archive|rename)|api[[:space:]].*(-X|
   block "dangerous gh command"
 has 'gh[[:space:]]+auth[[:space:]]+status([[:space:]].*)?[[:space:]](--show-token|-[[:alpha:]]*t)' &&
   block "dangerous gh command"
-# CLI tools and the D-Bus names of the keyring, so qdbus/busctl/gdbus/dbus-send/scripts are
-# caught too. gh and git still reach it internally.
-has 'secret-tool|kwallet-query|kwalletcli|org\.kde\.kwalletd|org\.freedesktop\.secrets|org\.freedesktop\.Secret' &&
+# The keyring (gnome-keyring): its CLI, its D-Bus names (so busctl/gdbus/dbus-send/scripts are
+# caught too) and its files. gh and git still reach it internally.
+has 'secret-tool|org\.freedesktop\.secrets|org\.freedesktop\.Secret|keyrings/[^[:space:]]*\.keyring' &&
   block "secret store"
 exit 0

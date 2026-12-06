@@ -125,32 +125,6 @@
         "type": "github"
       }
     },
-    "konveyor": {
-      "inputs": {
-        "home-manager": [
-          "home-manager"
-        ],
-        "nixpkgs": [
-          "nixpkgs"
-        ],
-        "plasma-manager": [
-          "plasma-manager"
-        ]
-      },
-      "locked": {
-        "lastModified": 1795864161,
-        "narHash": "sha256-khhJcHd11rC90WtwEY2p5mU3UDsQU00mPc/gklaIYzY=",
-        "owner": "DevL0rd",
-        "repo": "Konveyor",
-        "rev": "e7bae282bfd569fa4d7580a98db6add061e701b6",
-        "type": "github"
-      },
-      "original": {
-        "owner": "DevL0rd",
-        "repo": "Konveyor",
-        "type": "github"
-      }
-    },
     "llm-agents": {
       "inputs": {
         "bun2nix": "bun2nix",
@@ -293,40 +267,15 @@
         "type": "github"
       }
     },
-    "plasma-manager": {
-      "inputs": {
-        "home-manager": [
-          "home-manager"
-        ],
-        "nixpkgs": [
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1785762349,
-        "narHash": "sha256-jZhZkzAwc7f3exzcTDJWP2WCAchCv0iNC3UF/QsahdQ=",
-        "owner": "nix-community",
-        "repo": "plasma-manager",
-        "rev": "a19a2a029fa180911bd89c554dca1616e10f4c1d",
-        "type": "github"
-      },
-      "original": {
-        "owner": "nix-community",
-        "repo": "plasma-manager",
-        "type": "github"
-      }
-    },
     "root": {
       "inputs": {
         "disko": "disko",
         "home-manager": "home-manager",
-        "konveyor": "konveyor",
         "llm-agents": "llm-agents",
         "nix-cachyos-kernel": "nix-cachyos-kernel",
         "nix-index-database": "nix-index-database",
         "nixpkgs": "nixpkgs_3",
-        "omarchy": "omarchy",
-        "plasma-manager": "plasma-manager"
+        "omarchy": "omarchy"
       }
     },
     "systems": {
