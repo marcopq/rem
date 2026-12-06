@@ -32,7 +32,7 @@ esac
 : "${XDG_RUNTIME_DIR:?XDG_RUNTIME_DIR must be set}"
 
 # Read by greeter.qml: the user to log in, the session greetd starts, the colours file (empty:
-# Tokyo Night's) and the keyboard layouts for greeter.lua and the layout button.
+# upstream's defaults) and the keyboard layouts for greeter.lua and the layout button.
 export OMARCHY_GREETER_USER=$user
 export OMARCHY_GREETER_SESSION=$session
 export OMARCHY_GREETER_COLORS=$palette

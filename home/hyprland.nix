@@ -26,8 +26,10 @@ let
   shellConfig = {
     version = 1;
     idle = {
+      # 0 disables each one (shell/plugins/services/idle/Service.qml). The screen still turns
+      # off when idle: services.hypridle below.
       screensaver = 0; # Omarchy's screensaver is not packaged
-      lock = 300;
+      lock = 0; # never lock on idle
     };
     bar = {
       position = "top";
@@ -130,9 +132,28 @@ in
     cursor-size = 24;
   };
 
-  # What omarchy-theme-set would leave behind, fixed to one theme.
+  # What omarchy-theme-set would leave behind, fixed to one theme (pkgs/omarchy/themes/navy).
   home.file.".local/state/omarchy/current/theme".source = theme;
-  home.file.".local/state/omarchy/current/theme.name".text = "tokyo-night";
-  home.file.".local/state/omarchy/current/background".source =
-    "${theme}/backgrounds/1-nineish-dark-gray.png";
+  home.file.".local/state/omarchy/current/theme.name".text = ownPkgs.omarchy.themeName;
+  home.file.".local/state/omarchy/current/background".source = "${theme}/backgrounds/navy.png";
+
+  # Screen off after 10 minutes idle (the shell never locks, see shellConfig.idle). A key press
+  # or mouse move turns it back on (Omarchy's input.lua: key_press/mouse_move_enables_dpms).
+  # Started with the session's graphical-session.target (the default systemdTarget), which UWSM
+  # reaches once Hyprland is up.
+  services.hypridle = {
+    enable = true;
+    settings = {
+      # The shell owns org.freedesktop.ScreenSaver for app inhibits
+      # (shell/plugins/services/idle/screensaver.py); hypridle must not claim the same name.
+      # Wayland idle inhibitors and Omarchy's idle_inhibit window rules still apply.
+      general.ignore_dbus_inhibit = true;
+      listener = [
+        {
+          timeout = 600;
+          on-timeout = "hyprctl dispatch 'hl.dsp.dpms({ action = \"disable\" })'";
+        }
+      ];
+    };
+  };
 }

@@ -12,8 +12,10 @@
 # The login screen is upstream's greetd greeter (default/splash), started by
 # $out/libexec/omarchy-greetd (./greeter), which logs in to $out/libexec/omarchy-greetd-session.
 #
-# The theme is static: Tokyo Night is rendered once here with upstream's template engine into
-# $out/share/omarchy-theme/tokyo-night, which home/hyprland.nix links as the current theme.
+# The theme is static: our own Navy (./themes/navy: colours and wallpaper) is rendered once here
+# with upstream's template engine into $out/share/omarchy-theme/navy (passthru.themePath), which
+# home/hyprland.nix links as the current theme. Its login screen colours go to
+# $out/share/omarchy-theme/navy.login-colors (passthru.greeterColorsPath), for os/hyprland.nix.
 #
 # Some ideas (and the two patches in ./patches) come from nixarchy
 # (https://github.com/olafkfreund/nixarchy, MIT), which packages all of Omarchy for NixOS.
@@ -25,7 +27,6 @@
   bash,
   gawk,
   python3,
-  nixos-artwork,
   dejavu_fonts,
   # Runtime tools of the kept scripts and QML.
   coreutils,
@@ -239,7 +240,7 @@ let
     omasnap # omarchy-capture-screenshot
   ];
 
-  wallpaper = "${nixos-artwork.wallpapers.nineish-dark-gray}/share/backgrounds/nixos/nix-wallpaper-nineish-dark-gray.png";
+  themeName = "navy";
 in
 stdenvNoCC.mkDerivation {
   pname = "omarchy";
@@ -306,14 +307,23 @@ stdenvNoCC.mkDerivation {
     export HOME=$TMPDIR/home
     next=$HOME/.local/state/omarchy/current/next-theme
     mkdir -p "$next" stubs
-    cp -r themes/tokyo-night/. "$next/"
+    cp -r ${./themes/navy}/. "$next/"
+    chmod -R u+w "$next"
     # Glass (blur behind terminals and GTK apps) is not used here.
     printf '#!${bash}/bin/bash\nexit 0\n' > stubs/omarchy-theme-set-glass
     chmod +x stubs/omarchy-theme-set-glass
     PATH=$PWD/stubs:$PWD/bin:$PATH OMARCHY_PATH=$PWD bash bin/omarchy-theme-set-templates
     test -s "$next/shell.toml"
-    mkdir -p "$next/backgrounds"
-    cp ${wallpaper} "$next/backgrounds/1-nineish-dark-gray.png"
+
+    # The login screen's colours, as omarchy-theme-set-splash writes them to
+    # /var/lib/omarchy/login/colors (read by default/splash/ui/SplashColors.qml).
+    color() { OMARCHY_PATH=$PWD bash bin/omarchy-theme-color --file "$next/colors.toml" "$@"; }
+    {
+      echo "background=$(color splash_background background)"
+      echo "foreground=$(color splash_foreground foreground)"
+      echo "accent=$(color splash_accent accent)"
+      echo "error=$(color splash_error red)"
+    } >login-colors
 
     runHook postBuild
   '';
@@ -365,14 +375,19 @@ stdenvNoCC.mkDerivation {
       --replace-fail '@uwsm@' '${uwsm}'
     chmod 755 $out/libexec/omarchy-greetd $out/libexec/omarchy-greetd-session
 
-    cp -r "$HOME/.local/state/omarchy/current/next-theme" $out/share/omarchy-theme/tokyo-night
+    cp -r "$HOME/.local/state/omarchy/current/next-theme" $out/share/omarchy-theme/${themeName}
+    install -m644 login-colors $out/share/omarchy-theme/${themeName}.login-colors
     # The shell's icon font.
     cp default/fonts/omarchy/omarchy.ttf $out/share/fonts/truetype/
 
     runHook postInstall
   '';
 
-  passthru.themePath = "share/omarchy-theme/tokyo-night";
+  passthru = {
+    inherit themeName;
+    themePath = "share/omarchy-theme/${themeName}";
+    greeterColorsPath = "share/omarchy-theme/${themeName}.login-colors";
+  };
 
   meta = {
     description = "Omarchy's Quickshell desktop shell, trimmed for NixOS";

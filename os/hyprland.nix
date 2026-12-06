@@ -86,7 +86,7 @@ in
   ];
 
   # Login manager: greetd with Omarchy's login screen (Hyprland + the Quickshell greeter, run as
-  # `greeter`) for marco, with the Spanish layout and Tokyo Night colours (empty palette path).
+  # `greeter`) for marco, with the Spanish layout and the Navy theme's colours.
   # It starts Hyprland through UWSM. Logging in with the password (no autologin) is what unlocks
   # gnome-keyring, through greetd's own PAM service. Ported from nixarchy (github
   # olafkfreund/nixarchy, MIT), its modules/greetd.nix default_session.
@@ -98,7 +98,7 @@ in
         "${ownPkgs.omarchy}/libexec/omarchy-greetd"
         "marco"
         "${ownPkgs.omarchy}/libexec/omarchy-greetd-session"
-        ""
+        "${ownPkgs.omarchy}/${ownPkgs.omarchy.greeterColorsPath}"
         "es"
         ""
       ];

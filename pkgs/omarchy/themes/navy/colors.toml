@@ -1,0 +1,36 @@
+# Navy: Omarchy's colour set built from the user's KDE colour scheme (Breeze-style navy).
+# Keys as upstream's themes/tokyo-night/colors.toml; see manual/43-making-your-own-theme.md.
+mode = "dark"
+
+accent = "#3daee9"
+selection = "#1e5774"
+muted = "#4b5675"
+
+splash_accent = "#3daee9"
+splash_foreground = "#dee4f2"
+
+background = "#171c2b"
+dark_background = "#121623"
+darker_background = "#0d101a"
+lighter_background = "#232a3f"
+
+foreground = "#dee4f2"
+dark_foreground = "#848ea8"
+light_foreground = "#e9edf7"
+bright_foreground = "#f4f6fb"
+
+red = "#da4453"
+yellow = "#fdbc4b"
+orange = "#f67400"
+green = "#27ae60"
+cyan = "#1abc9c"
+blue = "#1d99f3"
+magenta = "#9b59b6"
+brown = "#7a4f2f"
+
+bright_red = "#ef5f6d"
+bright_yellow = "#ffd27f"
+bright_green = "#2ecc71"
+bright_cyan = "#3fe0c0"
+bright_blue = "#3daefd"
+bright_magenta = "#b37bd0"
