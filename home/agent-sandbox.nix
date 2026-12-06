@@ -50,6 +50,9 @@ let
     - There is no root and `$HOME` is private: `sudo`, `nh os switch` and `nh home switch` cannot
       work here. Don't try them.
     - Links you open (`xdg-open`) open in the user's browser outside the sandbox.
+    - `screenshot [all|<monitor>]` takes a screenshot of the user's screen and prints where it
+      saved it (`~/tmp/…`); the user gets a notification each time. Take one only when you need
+      to see the screen. `~/tmp` is cleared of files older than a day when the sandbox starts.
     - `hyprctl` is read-only here: queries (`clients`, `monitors`, `workspaces`, `activewindow`,
       `activeworkspace`, `configerrors`, `getoption`) work; actions (`dispatch`, `keyword`,
       `reload`, ...) are refused. Ask the user to do those.
@@ -162,6 +165,70 @@ let
     '';
   };
 
+  # Screenshots for the sandbox, taken on the host: the sandbox's Wayland proxy has no screen
+  # capture, and the screenshot portal saves into the host's runtime dir, next to Hyprland's
+  # sockets. A request names the whole screen ("all") or one monitor; the PNG goes to the agent's
+  # ~/tmp and a notification tells the user. Usage: agent-screenshotd <socket> <dir>
+  # E501: the store paths below are longer than a line.
+  screenshotDaemon =
+    pkgs.writers.writePython3Bin "agent-screenshotd"
+      {
+        flakeIgnore = [ "E501" ];
+      }
+      ''
+        import re
+        import socketserver
+        import subprocess
+        import sys
+        import time
+
+        path, directory = sys.argv[1], sys.argv[2]
+        GRIM = "${pkgs.grim}/bin/grim"
+        NOTIFY = "${pkgs.libnotify}/bin/notify-send"
+        MONITOR = re.compile(rb"[A-Za-z0-9-]{1,32}")
+
+
+        class Handler(socketserver.BaseRequestHandler):
+            def handle(self):
+                target = self.request.recv(64).strip()
+                if target != b"all" and not MONITOR.fullmatch(target):
+                    self.request.sendall(b"error: name a monitor or 'all'")
+                    return
+                name = time.strftime("captura-%Y%m%d-%H%M%S.png")
+                output = [] if target == b"all" else ["-o", target.decode()]
+                grim = subprocess.run(
+                    [GRIM, *output, f"{directory}/{name}"],
+                    capture_output=True,
+                )
+                if grim.returncode != 0:
+                    self.request.sendall(b"error: " + grim.stderr[:200])
+                    return
+                subprocess.run([
+                    NOTIFY, "--urgency=low",
+                    "--app-name=Agente aislado",
+                    "El agente del contenedor hizo una captura", name,
+                ])
+                self.request.sendall(f"~/tmp/{name}".encode())
+
+
+        socketserver.UnixStreamServer(path, Handler).serve_forever()
+      '';
+
+  # Inside the sandbox: screenshot [all|<monitor>] prints the file it saved.
+  screenshotClient = pkgs.writers.writePython3Bin "screenshot" { } ''
+    import os
+    import socket
+    import sys
+
+    target = sys.argv[1] if len(sys.argv) > 1 else "all"
+    with socket.socket(socket.AF_UNIX) as s:
+        s.connect(os.environ["XDG_RUNTIME_DIR"] + "/screenshot.sock")
+        s.sendall(target.encode())
+        reply = s.recv(4096).decode()
+    print(reply)
+    sys.exit(1 if reply.startswith("error") else 0)
+  '';
+
   sandboxBin = pkgs.symlinkJoin {
     name = "agent-sandbox-bin";
     paths = [
@@ -169,6 +236,7 @@ let
       nixosApplyClient
       seedSandbox
       agentT3code
+      screenshotClient
     ];
   };
 
@@ -288,9 +356,17 @@ let
         ${hyprctlReadonly}/bin/hyprctl-readonly "$R/hypr/$sig/.socket.sock" "$hypr" &
         hypr_pid=$!
       fi
-      trap 'kill $proxy_pid $wl_pid $hypr_pid 2>/dev/null; rm -f "$bus" "$wl" "$hypr"' EXIT
+      # ~/tmp inside: what the host leaves for the agent (screenshots). Files older than a day
+      # go, so a second sandbox started meanwhile doesn't delete the first one's.
+      mkdir -p "$SBX_HOME/tmp"
+      find "$SBX_HOME/tmp" -mindepth 1 -mtime +0 -delete
+      shot="$R/agent-sandbox/screenshot-$$"
+      ${screenshotDaemon}/bin/agent-screenshotd "$shot" "$SBX_HOME/tmp" &
+      shot_pid=$!
+
+      trap 'kill $proxy_pid $wl_pid $hypr_pid $shot_pid 2>/dev/null; rm -f "$bus" "$wl" "$hypr" "$shot"' EXIT
       for _ in $(seq 50); do
-        [ -S "$bus" ] && [ -S "$wl" ] && { [ -z "$hypr_pid" ] || [ -S "$hypr" ]; } && break
+        [ -S "$bus" ] && [ -S "$wl" ] && [ -S "$shot" ] && { [ -z "$hypr_pid" ] || [ -S "$hypr" ]; } && break
         sleep 0.1
       done
 
@@ -311,16 +387,18 @@ let
         --ro-bind "$U/.config" "$U/.config"
       )
       # App data in ~/.config the agent has no use for (cookies, T3 Desktop's backend state).
-      for d in BraveSoftware t3code-v2 t3code-backend-recovery akonadi; do
+      for d in BraveSoftware t3code-v2 t3code-backend-recovery; do
         if [ -d "$U/.config/$d" ]; then args+=(--tmpfs "$U/.config/$d"); fi
       done
       args+=(
-        # Runtime dir: only the filtered Wayland, session bus and hyprctl, and PipeWire.
+        # Runtime dir: only the filtered Wayland, session bus and hyprctl, the screenshot socket,
+        # and PipeWire.
         --tmpfs "$R" --chmod 0700 "$R"
         --ro-bind "$wl" "$R/wayland-0"
         --ro-bind-try "$R/pipewire-0" "$R/pipewire-0"
         --ro-bind-try "$R/pulse" "$R/pulse"
         --ro-bind "$bus" "$R/bus"
+        --ro-bind "$shot" "$R/screenshot.sock"
       )
       if [ -n "$hypr_pid" ]; then
         args+=(
