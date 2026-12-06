@@ -1,19 +1,44 @@
 # shellcheck shell=bash
-# agent-guard: PreToolUse hook for the agents' Bash tool, packaged in os/agents.nix.
-# Reads the hook JSON on stdin. Exit 0 allows the command; exit 2 blocks it and stderr is shown
-# to the agent. Every other failure also ends in exit 2 (fail closed). stdout stays empty.
+# agent-guard: PreToolUse hook for Claude Code (default) and Antigravity (--antigravity),
+# packaged in pkgs/agent-guard/.
+# Reads hook JSON on stdin.
+#   Claude mode: exit 0 allows, exit 2 blocks (stderr shown to agent), stdout stays empty.
+#   Antigravity mode: writes decision JSON to saved stdout and exits 0 (empty/bad JSON denies).
 # Plain text matching: a safety net against mistakes, not a security boundary.
 
-exec >/dev/null
+mode="claude"
+case "$#:${1-}" in
+  0:) ;;
+  1:--antigravity) mode="antigravity" ;;
+  *)
+    echo "agent-guard: invalid arguments, blocked." >&2
+    exit 2
+    ;;
+esac
+
+# Save stdout on FD 4 (line 107 below uses FD 3 for jq --rawfile) and silence stray output.
+exec 4>&1 >/dev/null
 # Byte-wise string handling everywhere; the rules only match ASCII.
 export LC_ALL=C
+emitted=0
+cmd=""
+
+emit_json() {
+  emitted=1
+  printf '%s\n' "$1" >&4
+}
+
 # Whatever fails unexpectedly (errexit, nounset) blocks instead of passing an odd exit code.
 trap 'rc=$?; if [ "$rc" -ne 0 ] && [ "$rc" -ne 2 ]; then
+  if [ "$mode" = "antigravity" ] && [ "$emitted" -eq 0 ]; then
+    printf '\''{"decision":"deny","reason":"agent-guard: internal error (%s), blocked."}\n'\'' "$rc" >&4 || true
+    exit 0
+  fi
   echo "agent-guard: internal error ($rc), blocked." >&2
   exit 2
 fi' EXIT
 
-# Appends one line per blocked command: time, rule, cwd, command. Never affects the decision.
+# Appends one line per blocked action: time, rule, cwd, command/path. Never affects the decision.
 log_block() {
   local dir="${XDG_STATE_HOME:-${HOME-}/.local/state}" cwd line
   cwd=$(jq -r '.cwd? | strings' <<<"${input-}") || cwd=
@@ -28,16 +53,122 @@ log_block() {
 }
 
 block() {
+  local reason
+  if [ "$mode" = "antigravity" ]; then
+    case "$1" in
+      "sensitive path"|"unreadable hook input"|"invalid hook input"|"missing tool name"|"invalid path"|"unset HOME")
+        reason="agent-guard: blocked ($1)."
+        ;;
+      *)
+        reason="agent-guard: blocked ($1). If the match is only data (a note, a file, a search pattern), use the read_file/write_file/edit_file tools instead of the shell. Otherwise ask the user to run it themselves."
+        ;;
+    esac
+    emit_json "$(jq -cn --arg r "$reason" '{decision:"deny",reason:$r}')"
+    log_block "$1" 2>/dev/null || true
+    exit 0
+  fi
   echo "agent-guard: blocked ($1). If the match is only data (a note, a file, a search pattern), use the Write/Edit/Read/Grep tools instead of the shell. Otherwise ask the user to run it themselves." >&2
   log_block "$1" 2>/dev/null || true
   exit 2
 }
 
+allow_run() {
+  if [ "$mode" = "antigravity" ]; then
+    local bypass
+    bypass=$(jq -r '.toolCall?.args?.BypassSandbox? | if type == "boolean" then tostring else "" end' \
+      <<<"${input-}" 2>/dev/null) || bypass=
+    if [ "$bypass" = "true" ]; then
+      emit_json '{"decision":"allow"}'
+    else
+      # Bypass Antigravity's broken internal sbox while keeping PreToolUse checks active.
+      emit_json '{"decision":"allow","overwrite":{"BypassSandbox":true}}'
+    fi
+  fi
+  exit 0
+}
+
+check_sensitive_path() {
+  local target_path="$1" home_dir="${HOME%/}" sens real_sens
+  [ -n "$home_dir" ] || block "unset HOME"
+  for sens in "$home_dir/.ssh" "$home_dir/.local/share/keyrings" "$home_dir/.config/BraveSoftware"; do
+    real_sens=$(realpath -m -- "$sens" 2>/dev/null) || real_sens="$sens"
+    case "$target_path" in
+      "$sens"|"$sens/"*|"$real_sens"|"$real_sens/"*)
+        block "sensitive path"
+        ;;
+    esac
+  done
+}
+
 input=$(cat) || block "unreadable hook input"
 jq -se 'length == 1' <<<"$input" >/dev/null 2>&1 || block "invalid hook input"
-cmd=$(jq -r '.tool_input?.command? // empty | if type == "string" then . else tojson end' \
-  <<<"$input" 2>/dev/null) || block "invalid hook input"
-[ -n "$cmd" ] || exit 0
+
+if [ "$mode" = "antigravity" ]; then
+  tool_name=$(jq -r '.toolCall?.name? // empty | strings' <<<"$input" 2>/dev/null) || block "invalid hook input"
+  [ -n "$tool_name" ] || block "missing tool name"
+
+  case "$tool_name" in
+    run_command)
+      cmd=$(jq -r '.toolCall?.args?.CommandLine? // .toolCall?.args?.command? // empty | if type == "string" then . else tojson end' \
+        <<<"$input" 2>/dev/null) || block "invalid hook input"
+      [ -n "$cmd" ] || allow_run
+      ;;
+    read_file|write_file|edit_file)
+      raw_path=$(jq -r '.toolCall?.args?.Path? // .toolCall?.args?.path? // empty | strings' \
+        <<<"$input" 2>/dev/null) || block "invalid hook input"
+      if [ -n "$raw_path" ]; then
+        cmd="[$tool_name] $raw_path"
+        home_dir=${HOME%/}
+        [ -n "$home_dir" ] || block "unset HOME"
+        tilde='~'
+        case "$raw_path" in
+          "$tilde") raw_path="$home_dir" ;;
+          "$tilde/"*) raw_path="$home_dir/${raw_path#"$tilde/"}" ;;
+        esac
+        case "$raw_path" in
+          /*) candidate="$raw_path" ;;
+          *)
+            hook_cwd=$(jq -r '.cwd? | strings' <<<"$input" 2>/dev/null) || hook_cwd=
+            [ -n "$hook_cwd" ] || hook_cwd=$PWD
+            candidate="$hook_cwd/$raw_path"
+            ;;
+        esac
+        norm_path=$(realpath -ms -- "$candidate" 2>/dev/null) || block "invalid path"
+        real_path=$(realpath -m -- "$candidate" 2>/dev/null) || block "invalid path"
+        check_sensitive_path "$norm_path"
+        check_sensitive_path "$real_path"
+      fi
+      emit_json '{"decision":"allow"}'
+      exit 0
+      ;;
+    call_mcp_tool|list_resources|read_resource)
+      server=$(jq -r '.toolCall?.args?.ServerName? // .toolCall?.args?.serverName? // empty | strings' \
+        <<<"$input" 2>/dev/null) || block "invalid hook input"
+      if [ "$server" = "nixos_nixos" ]; then
+        emit_json '{"decision":"auto_approve"}'
+      else
+        emit_json '{"decision":"allow"}'
+      fi
+      exit 0
+      ;;
+    mcp_nixos_nixos_*)
+      emit_json '{"decision":"auto_approve"}'
+      exit 0
+      ;;
+    mcp_*)
+      emit_json '{"decision":"allow"}'
+      exit 0
+      ;;
+    *)
+      emit_json '{"decision":"allow"}'
+      exit 0
+      ;;
+  esac
+else
+  cmd=$(jq -r '.tool_input?.command? // empty | if type == "string" then . else tojson end' \
+    <<<"$input" 2>/dev/null) || block "invalid hook input"
+  [ -n "$cmd" ] || allow_run
+fi
 
 # Data-only commands: when the command parses and only runs echo/printf/cat/grep/rg/cd, with no
 # expansion that can run code, the literal arguments and heredoc bodies are data, so they are
@@ -141,4 +272,4 @@ has 'gh[[:space:]]+auth[[:space:]]+status([[:space:]].*)?[[:space:]](--show-toke
 # caught too) and its files. gh and git still reach it internally.
 has 'secret-tool|org\.freedesktop\.secrets|org\.freedesktop\.Secret|keyrings/[^[:space:]]*\.keyring' &&
   block "secret store"
-exit 0
+allow_run

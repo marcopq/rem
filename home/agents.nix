@@ -2,6 +2,7 @@
 # numtide/llm-agents.nix and Claude's personal preferences. The guardrails (managed policy,
 # askpass, guard hook) are root-owned in os/agents.nix.
 {
+  config,
   lib,
   pkgs,
   inputs,
@@ -21,16 +22,66 @@ let
       agents.antigravity-cli
     ];
   };
+
+  # Shared Antigravity defaults for standalone `agy` on the host and inside desktop-aislado.
+  # T3 Code overwrites its own profile settings.json, so T3 gets these guards via
+  # .agents/hooks.json in the workspace.
+  antigravitySettings = {
+    "$schema" = "https://antigravity.google/schemas/v1/settings.json";
+    enableTerminalSandbox = false;
+    permissions = {
+      allow = [
+        "mcp(nixos_nixos/*)"
+      ];
+      deny = [
+        "read_file(${config.home.homeDirectory}/.ssh)"
+        "read_file(${config.home.homeDirectory}/.local/share/keyrings)"
+        "read_file(${config.home.homeDirectory}/.config/BraveSoftware)"
+      ];
+    };
+  };
+  antigravitySettingsFile = pkgs.writeText "antigravity-settings.json" (
+    builtins.toJSON antigravitySettings
+  );
+  antigravityHooks = ../.agents/hooks.json;
 in
 {
-  # The sandbox (home/agent-sandbox.nix) runs the same T3 server.
+  # The sandbox (home/agent-sandbox.nix) runs the same T3 server and Antigravity defaults.
   _module.args.agentT3code = t3code;
+  _module.args.antigravitySettingsFile = antigravitySettingsFile;
+  _module.args.antigravityHooks = antigravityHooks;
 
   home.packages = [
     t3code.desktop
     # MCP server for Nix lookups, started by the repo's .mcp.json.
     pkgs.mcp-nixos
   ];
+
+  # Standalone `agy` CLI reads ~/.gemini/config/hooks.json outside workspaces.
+  home.file.".gemini/config/hooks.json".source = antigravityHooks;
+
+  # Merge Antigravity's standalone CLI settings while keeping agy's own runtime state writable.
+  home.activation.mergeAntigravitySettings = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+    if [ -z "''${DRY_RUN:-}" ]; then
+      dir="${config.home.homeDirectory}/.gemini/antigravity-cli"
+      target="$dir/settings.json"
+      mkdir -p "$dir"
+      if [ -L "$target" ]; then
+        case "$(readlink "$target" || true)" in
+          /nix/store/*) rm -f "$target" ;;
+        esac
+      fi
+      [ -s "$target" ] || echo '{}' >"$target"
+      tmp=$(mktemp "$dir/settings.json.tmp.XXXXXX")
+      if ${lib.getExe pkgs.jq} -s '.[0] * .[1]' "$target" ${antigravitySettingsFile} >"$tmp"; then
+        chmod 600 "$tmp"
+        mv -f "$tmp" "$target"
+      else
+        rm -f "$tmp"
+        echo "mergeAntigravitySettings: invalid $target, left as is" >&2
+      fi
+    fi
+  '';
 
   # Claude Code registers this handler (claude-cli:// links) in mimeapps.list at login;
   # declared here so Home Manager keeps it.

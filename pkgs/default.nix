@@ -7,6 +7,7 @@
 }:
 
 rec {
+  agent-guard = pkgs.callPackage ./agent-guard { };
   folio = pkgs.callPackage ./folio { };
   omasnap = pkgs.callPackage ./omasnap { };
   omarchy = pkgs.callPackage ./omarchy {

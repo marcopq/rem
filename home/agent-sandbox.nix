@@ -24,6 +24,8 @@
   inputs,
   hostName, # from flake.nix
   agentT3code, # from home/agents.nix
+  antigravitySettingsFile, # from home/agents.nix
+  antigravityHooks, # from home/agents.nix
   ...
 }:
 
@@ -107,6 +109,17 @@ let
       fi
       install -m 644 ${sandboxInstructions} "$dir/CLAUDE.md"
       install -D -m 644 ${sandboxInstructions} "$HOME/.gemini/AGENTS.md"
+
+      agy_dir=$HOME/.gemini/antigravity-cli
+      mkdir -p "$agy_dir"
+      [ -s "$agy_dir/settings.json" ] || echo '{}' >"$agy_dir/settings.json"
+      if jq -s '.[0] * .[1]' "$agy_dir/settings.json" ${antigravitySettingsFile} >"$agy_dir/settings.json.new"; then
+        chmod 600 "$agy_dir/settings.json.new"
+        mv -f "$agy_dir/settings.json.new" "$agy_dir/settings.json"
+      else
+        rm -f "$agy_dir/settings.json.new"
+        echo "agent-sandbox-seed: invalid ~/.gemini/antigravity-cli/settings.json, left as is" >&2
+      fi
 
       # --no-hardlinks: hard-linked objects would let the clone write into the user's repo.
       if [ ! -e "$HOME/nixos-config/.git" ]; then
@@ -328,7 +341,7 @@ let
       # inside: use the current generation's store path instead.
       hm_path=$(readlink -f "$U/.local/state/home-manager/gcroots/current-home")/home-path
 
-      mkdir -p "$SBX_HOME" "$R/agent-sandbox"
+      mkdir -p "$SBX_HOME/.gemini/config" "$R/agent-sandbox"
       bus="$R/agent-sandbox/bus-$$"
 
       # Filtered session bus, one method at a time. No --talk: talking to a name opens every
@@ -385,6 +398,7 @@ let
         --bind "$SBX_HOME" "$U"
         --ro-bind "$U/nixos-config" ${hostRepoInside}
         --ro-bind "$U/.config" "$U/.config"
+        --ro-bind ${antigravityHooks} "$U/.gemini/config/hooks.json"
       )
       # App data in ~/.config the agent has no use for (cookies, T3 Desktop's backend state).
       for d in BraveSoftware t3code-v2 t3code-backend-recovery; do
@@ -538,7 +552,7 @@ let
         local commits files sensitive kernel_old kernel_new home_old changes system apps
         commits=$(git -C "$repo" log --format=%s main..agente | head -n 8 | cut -c1-100 | clean)
         files=$(git -C "$repo" diff --name-only main agente)
-        sensitive=$(grep -E '^(\.mcp\.json|\.agents/|\.claude/|\.zed/|AGENTS\.md|CLAUDE\.md|home/agent-sandbox\.nix|home/agents\.nix|os/agents\.nix)' <<<"$files" | clean || true)
+        sensitive=$(grep -E '^(\.mcp\.json|\.agents/|\.claude/|\.zed/|AGENTS\.md|CLAUDE\.md|home/agent-sandbox\.nix|home/agents\.nix|os/agents\.nix|pkgs/agent-guard/)' <<<"$files" | clean || true)
         home_old=$(readlink -f "$home_current" || true)
         {
           echo "# $title"

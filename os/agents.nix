@@ -5,27 +5,19 @@
 # Agents run as marco with full access to the session (screenshots, D-Bus, GPU, journal).
 # The guardrails catch mistakes and keep root a human decision; they are not a sandbox.
 {
+  config,
+  inputs,
   lib,
   pkgs,
   ...
 }:
 
 let
-  # PreToolUse hook for Bash: blocks commands that are destructive by mistake and logs what it
-  # blocks to $XDG_STATE_HOME/agent-guard.log. Plain text matching, so it is a safety net, not a
-  # security boundary. Exit code 2 blocks the call; stderr is shown to the agent.
-  # The script moves to pkgs/ when the hyprland branch merges.
-  agentGuard = pkgs.writeShellApplication {
-    name = "agent-guard";
-    runtimeInputs = with pkgs; [
-      jq
-      shfmt
-      gnugrep
-      coreutils
-    ];
-    excludeShellChecks = [ "SC2016" ];
-    text = builtins.readFile ./agent-guard.sh;
+  ownPkgs = import ../pkgs {
+    inherit pkgs inputs;
+    inherit (config.networking) hostName;
   };
+  agentGuard = ownPkgs.agent-guard;
 
   # System-wide Claude Code policy: highest precedence, cannot be overridden by user or
   # project settings, and only root can change it.
@@ -68,6 +60,10 @@ in
 
   # Runtimes that T3 Code downloads itself (e.g. Antigravity) are generic Linux binaries.
   programs.nix-ld.enable = true;
+
+  # Expose agent-guard on the system PATH (/run/current-system/sw/bin/agent-guard) so workspace
+  # .agents/hooks.json works identically on the host and inside desktop-aislado.
+  environment.systemPackages = [ agentGuard ];
 
   environment.etc."claude-code/managed-settings.json".text = builtins.toJSON claudeManagedSettings;
 
