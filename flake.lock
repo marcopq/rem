@@ -187,6 +187,22 @@
         "type": "github"
       }
     },
+    "nixarchy": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1796508512,
+        "narHash": "sha256-78dvstyA6tRI8TK6KsgAc2NcWRwVYtgpu/F0UI0w3XU=",
+        "owner": "olafkfreund",
+        "repo": "nixarchy",
+        "rev": "610927df2f4841fdd7663911493aa1d0eb578142",
+        "type": "github"
+      },
+      "original": {
+        "owner": "olafkfreund",
+        "repo": "nixarchy",
+        "type": "github"
+      }
+    },
     "nixpkgs": {
       "locked": {
         "lastModified": 1796090349,
@@ -274,6 +290,7 @@
         "llm-agents": "llm-agents",
         "nix-cachyos-kernel": "nix-cachyos-kernel",
         "nix-index-database": "nix-index-database",
+        "nixarchy": "nixarchy",
         "nixpkgs": "nixpkgs_3",
         "omarchy": "omarchy"
       }

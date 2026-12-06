@@ -15,10 +15,9 @@
 }:
 
 let
-  # Same derivations os/hyprland.nix installs; only their files are used here.
+  # Only the light theme derivation (no Qt, Hyprland or Quickshell evaluated in home/).
   ownPkgs = import ../pkgs { inherit pkgs inputs hostName; };
-  share = "${ownPkgs.omarchy}/share/omarchy";
-  theme = "${ownPkgs.omarchy}/${ownPkgs.omarchy.themePath}";
+  theme = "${ownPkgs.omarchy-theme}/${ownPkgs.omarchy-theme.themePath}";
 
   # The shell's layout, a trimmed copy of upstream's config/omarchy/shell.json. Format:
   # docs/omarchy-shell.md in Omarchy. Built-in plugins run unless listed in disabledPlugins;
@@ -89,11 +88,15 @@ let
     plugins = [ ];
   };
 
+  shellSeedFile = pkgs.writeText "shell.json" (builtins.toJSON shellConfig);
+  shellManagedFile = pkgs.writeText "shell-managed.json" (
+    builtins.toJSON { inherit (shellConfig) disabledPlugins plugins; }
+  );
+
   # Defaults for the seeded files: target (under ~/.config) -> source.
   seeds = {
-    "omarchy/shell.json" = pkgs.writeText "shell.json" (builtins.toJSON shellConfig);
     # Omarchy's theme switcher rewrites it (omarchy-theme-set-qt).
-    "qtengine/config.json" = "${share}/config/qtengine/config.json";
+    "qtengine/config.json" = "${inputs.omarchy}/config/qtengine/config.json";
     # The keyboard layout Omarchy's Hyprland config reads (default/hypr/keyboard.lua): Spanish.
     "omarchy/keyboard-layouts" = pkgs.writeText "keyboard-layouts" ''
       XKBLAYOUT=es
@@ -105,22 +108,69 @@ in
   xdg.configFile."hypr/hyprland.lua".source = ./hyprland/hyprland.lua;
 
   # foot reads Omarchy's settings, which include the current theme's colours.
-  xdg.configFile."foot/foot.ini".source = "${share}/config/foot/foot.ini";
+  xdg.configFile."foot/foot.ini".source = "${inputs.omarchy}/config/foot/foot.ini";
+
+  # Omarchy's menu extension (loaded live over pkgs/omarchy's empty base menu).
+  xdg.configFile."omarchy/extensions/omarchy-menu.jsonc" = {
+    source = ./hyprland/omarchy-menu.jsonc;
+    onChange = "/run/current-system/sw/bin/omarchy-menu refresh 2>/dev/null || true";
+  };
 
   # Copy each seed when its target is missing, or is still a link into the store (left by an
-  # older generation that managed the file).
+  # older generation that managed the file). For shell.json, also merge Nix-managed plugin lists
+  # while keeping bar/dock/idle tweaks made in the UI.
   home.activation.seedOmarchyFiles = lib.hm.dag.entryAfter [ "linkGeneration" ] (
     lib.concatStrings (
       lib.mapAttrsToList (target: source: ''
         dest=${lib.escapeShellArg "${config.xdg.configHome}/${target}"}
-        if [ ! -e "$dest" ] || [[ "$(readlink "$dest")" == /nix/store/* ]]; then
+        if [ ! -e "$dest" ] || [[ "$(readlink "$dest" 2>/dev/null || true)" == /nix/store/* ]]; then
           run mkdir -p "$(dirname "$dest")"
           run rm -f "$dest"
           run install -m644 ${source} "$dest"
         fi
       '') seeds
     )
+    + ''
+      shellDest=${lib.escapeShellArg "${config.xdg.configHome}/omarchy/shell.json"}
+      if [ ! -e "$shellDest" ] || [[ "$(readlink "$shellDest" 2>/dev/null || true)" == /nix/store/* ]]; then
+        run mkdir -p "$(dirname "$shellDest")"
+        run rm -f "$shellDest"
+        run install -m644 ${shellSeedFile} "$shellDest"
+      fi
+      if [ -z "''${DRY_RUN:-}" ]; then
+        shellTmp=$(mktemp "$(dirname "$shellDest")/shell.json.tmp.XXXXXX")
+        if ${lib.getExe pkgs.jq} -s '.[0] * .[1]' "$shellDest" ${shellManagedFile} >"$shellTmp"; then
+          chmod 644 "$shellTmp"
+          mv -f "$shellTmp" "$shellDest"
+        else
+          rm -f "$shellTmp"
+          echo "seedOmarchyFiles: invalid $shellDest, left as is" >&2
+        fi
+      fi
+    ''
   );
+
+  xdg.mimeApps.defaultApplications = {
+    "inode/directory" = [ "folio.desktop" ];
+    "image/png" = [ "omaview.desktop" ];
+    "image/jpeg" = [ "omaview.desktop" ];
+    "image/gif" = [ "omaview.desktop" ];
+    "image/webp" = [ "omaview.desktop" ];
+    "image/bmp" = [ "omaview.desktop" ];
+    "image/tiff" = [ "omaview.desktop" ];
+    "image/svg+xml" = [ "omaview.desktop" ];
+    "image/x-icon" = [ "omaview.desktop" ];
+    "image/x-tga" = [ "omaview.desktop" ];
+    "image/x-portable-pixmap" = [ "omaview.desktop" ];
+    "image/x-portable-graymap" = [ "omaview.desktop" ];
+    "image/x-portable-bitmap" = [ "omaview.desktop" ];
+    "image/x-xbitmap" = [ "omaview.desktop" ];
+    "image/x-xpixmap" = [ "omaview.desktop" ];
+    "image/heif" = [ "omaview.desktop" ];
+    "image/heic" = [ "omaview.desktop" ];
+    "image/avif" = [ "omaview.desktop" ];
+    "image/jxl" = [ "omaview.desktop" ];
+  };
 
   # GTK as omarchy-theme-set-gnome leaves it for a dark theme: Adwaita-dark (GTK 3), dark
   # libadwaita, Adwaita icons. Plus the cursor.
@@ -132,9 +182,9 @@ in
     cursor-size = 24;
   };
 
-  # What omarchy-theme-set would leave behind, fixed to one theme (pkgs/omarchy/themes/navy).
+  # What omarchy-theme-set would leave behind, fixed to one theme (pkgs/omarchy-theme/navy).
   home.file.".local/state/omarchy/current/theme".source = theme;
-  home.file.".local/state/omarchy/current/theme.name".text = ownPkgs.omarchy.themeName;
+  home.file.".local/state/omarchy/current/theme.name".text = ownPkgs.omarchy-theme.themeName;
   home.file.".local/state/omarchy/current/background".source = "${theme}/backgrounds/navy.png";
 
   # Screen off after 10 minutes idle (the shell never locks, see shellConfig.idle). A key press

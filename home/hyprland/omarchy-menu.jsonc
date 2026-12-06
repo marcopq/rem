@@ -1,9 +1,8 @@
 {
-  // Trimmed Omarchy menu for NixOS: replaces upstream's
-  // default/omarchy/omarchy-menu.jsonc, whose other entries drive pacman,
-  // installers, theme switching and Arch-only setup. Same format; see
-  // docs/menu.md in Omarchy. Entries can be added in
-  // ~/.config/omarchy/extensions/omarchy-menu.jsonc.
+  // User Omarchy menu extension (loaded live from ~/.config/omarchy/extensions/omarchy-menu.jsonc)
+  // over pkgs/omarchy's empty default/omarchy/omarchy-menu.jsonc, so menu edits apply via
+  // `nh home switch` without a password and reload without restarting the shell.
+  // Format: docs/menu.md in Omarchy.
 
   // Root Menu
   "apps": {"icon":"󰀻","label":"Apps","aliases":["app","applications"],"provider":"apps","action":"omarchy-shell omarchy.dock apps"},

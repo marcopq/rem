@@ -16,6 +16,14 @@ let
     inherit pkgs inputs;
     inherit (config.networking) hostName;
   };
+  # Login screen palette (Navy). Kept independent from pkgs/omarchy-theme so session theme
+  # and wallpaper edits apply via `nh home switch` without touching /run/current-system.
+  greeterColors = pkgs.writeText "omarchy-login-colors" ''
+    background=#171c2b
+    foreground=#dee4f2
+    accent=#3daee9
+    error=#da4453
+  '';
 in
 {
   # Hyprland from nixpkgs, started through UWSM (a systemd graphical session); the shell launches
@@ -71,17 +79,20 @@ in
     pkgs.foot
     pkgs.xdg-terminal-exec
     ownPkgs.folio
+    ownPkgs.omacalc
     ownPkgs.omasnap
+    ownPkgs.omaview
     pkgs.libnotify # notify-send
     pkgs.libsecret # secret-tool
     # gtk-launch: the launcher and dock start apps with `uwsm-app -- gtk-launch <id>.desktop`,
     # which UWSM resolves in the session PATH, not the shell's.
     pkgs.gtk3
     # Themes as Omarchy uses them: Adwaita icons, Adwaita-dark for GTK 3, qtengine (Qt platform
-    # theme reading the current theme's colours) and a cursor.
+    # theme reading the current theme's colours), WebP/TIFF codecs (via QT_PLUGIN_PATH) and cursor.
     pkgs.adwaita-icon-theme
     pkgs.gnome-themes-extra
     pkgs.qtengine
+    pkgs.qt6.qtimageformats
     pkgs.bibata-cursors
   ];
 
@@ -98,7 +109,7 @@ in
         "${ownPkgs.omarchy}/libexec/omarchy-greetd"
         "marco"
         "${ownPkgs.omarchy}/libexec/omarchy-greetd-session"
-        "${ownPkgs.omarchy}/${ownPkgs.omarchy.greeterColorsPath}"
+        "${greeterColors}"
         "es"
         ""
       ];

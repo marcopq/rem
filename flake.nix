@@ -33,6 +33,13 @@
       url = "github:basecamp/omarchy/v4.6.0";
       flake = false;
     };
+
+    # Nixarchy (MIT): upstream NixOS recipes for Omarchy apps (pkgs/apps/*.nix) and patches
+    # (pkgs/omarchy/*.patch, pkgs/quickshell/*.patch). flake = false keeps flake.lock to one node.
+    nixarchy = {
+      url = "github:olafkfreund/nixarchy";
+      flake = false;
+    };
   };
 
   outputs =
