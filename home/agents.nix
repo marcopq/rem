@@ -1,4 +1,4 @@
-# Coding agents, the parts that update without a password: T3 Code + Claude Code from
+# Coding agents, the parts that update without a password: T3 Code + Claude Code + Antigravity from
 # numtide/llm-agents.nix and Claude's personal preferences. The guardrails (managed policy,
 # askpass, guard hook) are root-owned in os/agents.nix.
 {
@@ -13,7 +13,14 @@ let
 
   # By default the package puts Codex, Cursor Agent, Grok and OpenCode on T3's PATH too.
   # Only the wrappers are rebuilt locally; T3 itself still comes from the cache.
-  t3code = agents.t3code.override { providerPackages = [ agents.claude-code ]; };
+  # T3 finds Antigravity's `agy` on its PATH; a runtime installed from T3's provider settings
+  # would take precedence over this one, so don't install it there.
+  t3code = agents.t3code.override {
+    providerPackages = [
+      agents.claude-code
+      agents.antigravity-cli
+    ];
+  };
 in
 {
   # The sandbox (home/agent-sandbox.nix) runs the same T3 server.
