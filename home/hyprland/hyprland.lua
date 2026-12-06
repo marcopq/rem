@@ -31,6 +31,8 @@ hl.config({
     explicit_column_widths = "0.25, 0.5, 0.75, 1.0",
     -- At the first or last column, moving the focus further keeps it where it is.
     wrap_focus = false,
+    -- Same for moving a column (Hyprland's default sends the first column to the end).
+    wrap_swapcol = false,
   },
 })
 
@@ -74,6 +76,24 @@ o.rebind("SUPER + LEFT", "Focus on left window", function()
 end)
 o.rebind("SUPER + RIGHT", "Focus on right window", function()
   focus_column("r")
+end)
+
+-- Super+Shift+Left/Right: in a scrolling workspace, move the whole column, keeping its width
+-- (Omarchy's window swap leaves the widths behind: a full-width window moved next to a half one
+-- becomes half and the other full). Like focus, it never crosses to the other monitor.
+local function move_column(direction)
+  local workspace = hl.get_active_workspace()
+  if workspace and workspace.tiled_layout == "scrolling" then
+    hl.dispatch(hl.dsp.layout("swapcol " .. direction))
+  else
+    hl.dispatch(hl.dsp.window.swap({ direction = direction }))
+  end
+end
+o.rebind("SUPER + SHIFT + LEFT", "Move column to the left", function()
+  move_column("l")
+end)
+o.rebind("SUPER + SHIFT + RIGHT", "Move column to the right", function()
+  move_column("r")
 end)
 
 -- Super+R: next width (1/4, 1/2, 3/4, full, back to 1/4).
