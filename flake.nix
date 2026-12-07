@@ -27,15 +27,10 @@
     # Coding agents (T3 Code, Claude Code), updated daily. No follows: keeps numtide's cache hits.
     llm-agents.url = "github:numtide/llm-agents.nix";
 
-    # Omarchy (MIT): its Quickshell desktop shell, scripts and Hyprland defaults, packaged in
-    # pkgs/omarchy. Pinned to a release tag; bump the tag to update.
-    omarchy = {
-      url = "github:basecamp/omarchy/v4.6.0";
-      flake = false;
-    };
-
-    # Nixarchy (MIT): upstream NixOS recipes for Omarchy apps (pkgs/apps/*.nix) and patches
-    # (pkgs/omarchy/*.patch, pkgs/quickshell/*.patch). flake = false keeps flake.lock to one node.
+    # Nixarchy (MIT): the Omarchy release to package (the one its own flake.lock pins, read in
+    # pkgs/default.nix), recipes for Omarchy's apps (pkgs/apps/*.nix) and patches
+    # (pkgs/omarchy/*.patch, pkgs/quickshell/*.patch), so Omarchy and the patches move together.
+    # flake = false keeps flake.lock to one node.
     nixarchy = {
       url = "github:olafkfreund/nixarchy";
       flake = false;

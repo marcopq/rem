@@ -70,8 +70,8 @@ in
 
   # Omarchy's XKB option (Shift + Caps Lock is Compose), which its Hyprland config sets on
   # every layout; libxkbcommon reads /etc/xkb before the system rules.
-  environment.etc."xkb/rules/evdev".source = "${inputs.omarchy}/etc/xkb/rules/evdev";
-  environment.etc."xkb/symbols/omarchy".source = "${inputs.omarchy}/etc/xkb/symbols/omarchy";
+  environment.etc."xkb/rules/evdev".source = "${ownPkgs.omarchySrc}/etc/xkb/rules/evdev";
+  environment.etc."xkb/symbols/omarchy".source = "${ownPkgs.omarchySrc}/etc/xkb/symbols/omarchy";
 
   # xdg-terminal-exec reads Omarchy's hyprland-xdg-terminals.list (foot) from here.
   environment.pathsToLink = [ "/share/xdg-terminal-exec" ];

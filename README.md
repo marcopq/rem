@@ -40,8 +40,9 @@ scripts/vm/               tools for the test VM (not used on the PC)
 ```sh
 nh os switch              # apply os/ changes (system, asks for the password)
 nh home switch            # apply home/ changes (no password)
-nix flake update          # update inputs, then nh os switch + nh home switch; commit flake.lock on
-                          # its own so it is easy to revert
+rem-update                # nix flake update + rem-build, listing Omarchy patches nixarchy added or
+                          # removed; then nh os switch + nh home switch; commit flake.lock on its
+                          # own so it is easy to revert
 nix flake check           # run before committing
 ```
 

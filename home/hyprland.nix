@@ -87,7 +87,7 @@ let
   # Defaults for the seeded files: target (under ~/.config) -> source.
   seeds = {
     # Omarchy's theme switcher rewrites it (omarchy-theme-set-qt).
-    "qtengine/config.json" = "${inputs.omarchy}/config/qtengine/config.json";
+    "qtengine/config.json" = "${ownPkgs.omarchySrc}/config/qtengine/config.json";
     # The keyboard layout Omarchy's Hyprland config reads (default/hypr/keyboard.lua): Spanish.
     "omarchy/keyboard-layouts" = pkgs.writeText "keyboard-layouts" ''
       XKBLAYOUT=es
@@ -99,7 +99,7 @@ in
   xdg.configFile."hypr/hyprland.lua".source = ./hyprland/hyprland.lua;
 
   # foot reads Omarchy's settings, which include the current theme's colours.
-  xdg.configFile."foot/foot.ini".source = "${inputs.omarchy}/config/foot/foot.ini";
+  xdg.configFile."foot/foot.ini".source = "${ownPkgs.omarchySrc}/config/foot/foot.ini";
 
   # Omarchy's menu extension (loaded live over pkgs/omarchy's empty base menu).
   xdg.configFile."omarchy/extensions/omarchy-menu.jsonc" = {

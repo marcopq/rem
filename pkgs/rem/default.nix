@@ -5,6 +5,8 @@
   lib,
   symlinkJoin,
   writeShellApplication,
+  coreutils,
+  findutils,
   git,
   nh,
   # This host's name (homeConfigurations."marco@<hostName>").
@@ -29,6 +31,13 @@ let
     {
       name = "try";
       deps = [ ];
+    }
+    {
+      name = "update";
+      deps = [
+        coreutils
+        findutils
+      ];
     }
   ];
 

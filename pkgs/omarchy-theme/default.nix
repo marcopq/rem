@@ -5,6 +5,7 @@
   lib,
   stdenvNoCC,
   omarchySrc,
+  omarchyVersion,
   bash,
   gawk,
   jq,
@@ -15,7 +16,7 @@ let
 in
 stdenvNoCC.mkDerivation {
   pname = "omarchy-theme-${themeName}";
-  version = "4.6.0";
+  version = omarchyVersion;
   dontUnpack = true;
   dontConfigure = true;
 

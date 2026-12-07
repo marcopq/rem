@@ -6,7 +6,17 @@
   hostName,
 }:
 
+let
+  # The Omarchy release nixarchy pins in its own flake.lock, the one its patches target.
+  nixarchyLock = builtins.fromJSON (builtins.readFile "${inputs.nixarchy}/flake.lock");
+  omarchyNode = nixarchyLock.nodes.${nixarchyLock.nodes.root.inputs.omarchy};
+in
 rec {
+  # Omarchy's source (shell, scripts, Hyprland defaults) and its release tag without the "v"
+  # (Omarchy's own `version` file lags behind).
+  omarchySrc = builtins.fetchTree omarchyNode.locked;
+  omarchyVersion = pkgs.lib.removePrefix "v" omarchyNode.original.ref;
+
   agent-guard = pkgs.callPackage ./agent-guard { };
   folio = pkgs.callPackage "${inputs.nixarchy}/pkgs/apps/folio.nix" { };
   omacalc = pkgs.callPackage "${inputs.nixarchy}/pkgs/apps/omacalc.nix" { };
@@ -14,7 +24,8 @@ rec {
   omasnap = pkgs.callPackage "${inputs.nixarchy}/pkgs/apps/omasnap.nix" { };
   omaview = pkgs.callPackage "${inputs.nixarchy}/pkgs/apps/omaview.nix" { };
   omarchy = pkgs.callPackage ./omarchy {
-    src = inputs.omarchy;
+    src = omarchySrc;
+    version = omarchyVersion;
     nixarchy = inputs.nixarchy;
     inherit
       folio
@@ -24,7 +35,7 @@ rec {
       ;
   };
   omarchy-theme = pkgs.callPackage ./omarchy-theme {
-    omarchySrc = inputs.omarchy;
+    inherit omarchySrc omarchyVersion;
   };
   rem = pkgs.callPackage ./rem { inherit hostName; };
 }

@@ -16,11 +16,13 @@
 # The login screen is upstream's greetd greeter (default/splash), started by
 # $out/libexec/omarchy-greetd (./greeter), which logs in to $out/libexec/omarchy-greetd-session.
 #
-# Patches and app recipes come from nixarchy (https://github.com/olafkfreund/nixarchy, MIT).
+# The Omarchy release, patches and app recipes come from nixarchy
+# (https://github.com/olafkfreund/nixarchy, MIT): see pkgs/default.nix.
 {
   lib,
   stdenvNoCC,
   src,
+  version,
   nixarchy,
   makeWrapper,
   bash,
@@ -159,14 +161,16 @@ let
 in
 stdenvNoCC.mkDerivation {
   pname = "omarchy";
-  version = "4.6.0";
-  inherit src;
+  inherit src version;
 
   patches = [
     # nixarchy #1032: a critical notification its sender closes stayed on screen for good.
     "${nixarchy}/pkgs/omarchy/902-notification-sender-close.patch"
     # nixarchy #1192: a panel that fails to load logs its real error instead of a ReferenceError.
     "${nixarchy}/pkgs/omarchy/1192-panel-loader-errorstring.patch"
+    # nixarchy #1663: only the newest notifications keep their text in the history; older rows keep
+    # sender and time, and day-old cards no longer come back at login.
+    "${nixarchy}/pkgs/omarchy/904-notification-history-text.patch"
   ];
 
   nativeBuildInputs = [
