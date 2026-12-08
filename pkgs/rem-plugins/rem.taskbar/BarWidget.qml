@@ -1,4 +1,5 @@
 import QtQuick
+import QtQml.Models
 import Quickshell
 import Quickshell.Hyprland
 import qs.Commons
@@ -9,8 +10,9 @@ import "TaskbarModel.js" as Model
 // A taskbar for the bar, modelled on Omarchy's dock: the dock's apps button,
 // then the open apps, one button per app. Left click focuses the app's window
 // (cycling through several); middle click opens a new one. The focused app
-// shows its name beside its icon. Settings (inline in its shell.json entry):
-// `maxLabelWidth`, the widest that name gets.
+// shows its name beside its icon. Apps whose windows all float come after the
+// tiled ones, past a thin line, and minimized apps last. Settings (inline in
+// its shell.json entry): `maxLabelWidth`, the widest that name gets.
 BarWidget {
   id: root
   moduleName: "rem.taskbar"
@@ -101,6 +103,7 @@ BarWidget {
         monitorName: monitor ? monitor.name : "",
         workspaceId: workspace ? workspace.id : -1,
         minimized: minimized,
+        floating: (toplevels[i].lastIpcObject || {}).floating === true,
         x: at[0] || 0,
         y: at[1] || 0,
         address: toplevels[i].address,
@@ -147,14 +150,20 @@ BarWidget {
   // One row per app, kept in step with items in place, so a button lives as
   // long as its app: focus changes and new windows of an open app never
   // rebuild it, and a reordered one slides to its new place. As Omarchy's
-  // dock does (shell/plugins/dock/Dock.qml, syncItemModel; MIT).
+  // dock does (shell/plugins/dock/Dock.qml, syncItemModel; MIT). The line
+  // before the floating apps is a row of its own, so it slides with them.
   ListModel { id: itemModel }
+
+  // No app id has a space, so this key is never an app's.
+  readonly property string separatorKey: "rem.taskbar separator"
 
   onItemsChanged: syncItemModel()
   Component.onCompleted: syncItemModel()
 
   function syncItemModel() {
     var keys = root.items.map(function(item) { return item.key })
+    var separator = Model.separatorIndex(root.items)
+    if (separator >= 0) keys.splice(separator, 0, root.separatorKey)
     for (var i = 0; i < keys.length; i++) {
       if (i < itemModel.count && itemModel.get(i).key === keys[i]) continue
       var found = -1
@@ -162,7 +171,7 @@ BarWidget {
         if (itemModel.get(j).key === keys[i]) { found = j; break }
       }
       if (found >= 0) itemModel.move(found, i, 1)
-      else itemModel.insert(i, { key: keys[i] })
+      else itemModel.insert(i, { key: keys[i], kind: keys[i] === root.separatorKey ? "separator" : "app" })
     }
     if (itemModel.count > keys.length) itemModel.remove(keys.length, itemModel.count - keys.length)
   }
@@ -290,87 +299,116 @@ BarWidget {
     Repeater {
       model: itemModel
 
-      // WidgetButton gives the bar's hover, tooltip and press feedback, and
-      // registers the slot with the bar, which forwards the clicks it takes.
-      delegate: WidgetButton {
-        id: button
-        required property string key
-        // Null for a moment while its row is being removed.
-        readonly property var modelData: root.itemsByKey[key] || null
-        readonly property int windowCount: modelData ? modelData.windows.length : 0
-        readonly property bool focused: !!modelData && modelData.windows.some(function(window) { return window.toplevel.activated })
-        // Only the focused app names itself, and only across a horizontal bar.
-        readonly property bool named: focused && !root.vertical
-        readonly property string appName: root.nameFor(key)
+      delegate: DelegateChooser {
+        role: "kind"
 
-        bar: root.bar
-        hasVisualContent: true
-        labelVisible: false
-        fixedWidth: root.slotSize + (named ? Math.min(root.maxLabelWidth, nameText.implicitWidth) + root.labelPadding : 0)
-        fixedHeight: root.slotSize
-        // The focused app's name is on the bar already; its tooltip only adds
-        // what the bar can't show: the rest of a cut name, or its windows.
-        tooltipText: !modelData ? ""
-          : windowCount > 1
-          ? strings.tn("tooltip.windows", windowCount).arg(appName).arg(Commons.I18n.formatNumber(windowCount))
-          : named && !nameText.truncated ? ""
-          : appName
-        onPressed: function(mouseButton) {
-          if (!button.modelData) return
-          if (mouseButton === Qt.MiddleButton) root.launch(button.modelData)
-          else if (mouseButton === Qt.LeftButton) root.activate(button.modelData)
-        }
+        // A thin rule across the bar, one device pixel thick, tinted with the
+        // bar's foreground as Omarchy's PanelSeparator is, a little stronger
+        // so it still shows on a clear bar.
+        DelegateChoice {
+          roleValue: "separator"
 
-        // The name grows and shrinks rather than jumping, as Omarchy's
-        // active-window widget does (shell/plugins/bar/widgets/ActiveWindow.qml).
-        Behavior on fixedWidth {
-          NumberAnimation { duration: Style.duration(180); easing.type: Easing.OutCubic }
-        }
+          Item {
+            readonly property real line: Math.round(Screen.devicePixelRatio) / Screen.devicePixelRatio
+            readonly property real gap: Style.space(4)
 
-        // Hovered, only the icon grows, as on the dock; the press shrinks the
-        // image inside it, so the two never pull on the same scale.
-        Item {
-          x: (root.slotSize - width) / 2
-          anchors.verticalCenter: parent.verticalCenter
-          width: root.iconSize
-          height: root.iconSize
-          scale: button.tooltipHovered ? root.hoverScale : 1
+            width: root.vertical ? root.slotSize : line + gap * 2
+            height: root.vertical ? line + gap * 2 : root.slotSize
 
-          Behavior on scale { NumberAnimation { duration: Style.duration(120); easing.type: Easing.OutCubic } }
-
-          // Drawn from twice its size and mipmapped, so it stays sharp on a
-          // scaled screen and while it grows (DockWindow.qml, AppIcon).
-          Image {
-            anchors.fill: parent
-            source: root.iconFor(button.key)
-            sourceSize: Qt.size(root.iconSize * 2, root.iconSize * 2)
-            fillMode: Image.PreserveAspectFit
-            asynchronous: true
-            smooth: true
-            mipmap: true
-            scale: button.pressScale
+            Rectangle {
+              x: root.vertical ? (parent.width - width) / 2 : parent.gap
+              y: root.vertical ? parent.gap : (parent.height - height) / 2
+              width: root.vertical ? root.iconSize : parent.line
+              height: root.vertical ? parent.line : root.iconSize
+              color: Qt.rgba(root.foreground.r, root.foreground.g, root.foreground.b, 0.3)
+            }
           }
         }
 
-        // Cut by the button's edge while it grows or shrinks.
-        Item {
-          x: root.slotSize
-          width: Math.max(0, button.width - root.slotSize - root.labelPadding)
-          height: parent.height
-          clip: true
-          visible: width > 0
+        // WidgetButton gives the bar's hover, tooltip and press feedback, and
+        // registers the slot with the bar, which forwards the clicks it takes.
+        DelegateChoice {
+          WidgetButton {
+            id: button
+            required property string key
+            // Null for a moment while its row is being removed.
+            readonly property var modelData: root.itemsByKey[key] || null
+            readonly property int windowCount: modelData ? modelData.windows.length : 0
+            readonly property bool focused: !!modelData && modelData.windows.some(function(window) { return window.toplevel.activated })
+            // Only the focused app names itself, and only across a horizontal bar.
+            readonly property bool named: focused && !root.vertical
+            readonly property string appName: root.nameFor(key)
 
-          Text {
-            id: nameText
-            textFormat: Text.PlainText
-            anchors.verticalCenter: parent.verticalCenter
-            width: Math.min(root.maxLabelWidth, implicitWidth)
-            text: button.appName
-            elide: Text.ElideRight
-            color: root.foreground
-            font.family: root.bar ? root.bar.fontFamily : Style.font.family
-            font.pixelSize: Style.font.body
-            scale: button.pressScale
+            bar: root.bar
+            hasVisualContent: true
+            labelVisible: false
+            fixedWidth: root.slotSize + (named ? Math.min(root.maxLabelWidth, nameText.implicitWidth) + root.labelPadding : 0)
+            fixedHeight: root.slotSize
+            // The focused app's name is on the bar already; its tooltip only adds
+            // what the bar can't show: the rest of a cut name, or its windows.
+            tooltipText: !modelData ? ""
+              : windowCount > 1
+              ? strings.tn("tooltip.windows", windowCount).arg(appName).arg(Commons.I18n.formatNumber(windowCount))
+              : named && !nameText.truncated ? ""
+              : appName
+            onPressed: function(mouseButton) {
+              if (!button.modelData) return
+              if (mouseButton === Qt.MiddleButton) root.launch(button.modelData)
+              else if (mouseButton === Qt.LeftButton) root.activate(button.modelData)
+            }
+
+            // The name grows and shrinks rather than jumping, as Omarchy's
+            // active-window widget does (shell/plugins/bar/widgets/ActiveWindow.qml).
+            Behavior on fixedWidth {
+              NumberAnimation { duration: Style.duration(180); easing.type: Easing.OutCubic }
+            }
+
+            // Hovered, only the icon grows, as on the dock; the press shrinks the
+            // image inside it, so the two never pull on the same scale.
+            Item {
+              x: (root.slotSize - width) / 2
+              anchors.verticalCenter: parent.verticalCenter
+              width: root.iconSize
+              height: root.iconSize
+              scale: button.tooltipHovered ? root.hoverScale : 1
+
+              Behavior on scale { NumberAnimation { duration: Style.duration(120); easing.type: Easing.OutCubic } }
+
+              // Drawn from twice its size and mipmapped, so it stays sharp on a
+              // scaled screen and while it grows (DockWindow.qml, AppIcon).
+              Image {
+                anchors.fill: parent
+                source: root.iconFor(button.key)
+                sourceSize: Qt.size(root.iconSize * 2, root.iconSize * 2)
+                fillMode: Image.PreserveAspectFit
+                asynchronous: true
+                smooth: true
+                mipmap: true
+                scale: button.pressScale
+              }
+            }
+
+            // Cut by the button's edge while it grows or shrinks.
+            Item {
+              x: root.slotSize
+              width: Math.max(0, button.width - root.slotSize - root.labelPadding)
+              height: parent.height
+              clip: true
+              visible: width > 0
+
+              Text {
+                id: nameText
+                textFormat: Text.PlainText
+                anchors.verticalCenter: parent.verticalCenter
+                width: Math.min(root.maxLabelWidth, implicitWidth)
+                text: button.appName
+                elide: Text.ElideRight
+                color: root.foreground
+                font.family: root.bar ? root.bar.fontFamily : Style.font.family
+                font.pixelSize: Style.font.body
+                scale: button.pressScale
+              }
+            }
           }
         }
       }

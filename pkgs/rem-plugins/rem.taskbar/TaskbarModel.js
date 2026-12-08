@@ -87,10 +87,27 @@ function compareWindows(a, b) {
   return aa < ba ? -1 : aa > ba ? 1 : 0
 }
 
+// Where an app goes in the taskbar: "minimized" when all its windows are
+// minimized, else "floating" when all of them float (so an app whose dialog
+// floats beside its tiled window stays with the tiled apps), else "tiled".
+function appGroup(windows) {
+  var list = windows || []
+  var allMinimized = list.length > 0, allFloating = list.length > 0
+  for (var i = 0; i < list.length; i++) {
+    if (list[i].minimized !== true) allMinimized = false
+    if (list[i].floating !== true) allFloating = false
+  }
+  return allMinimized ? "minimized" : allFloating ? "floating" : "tiled"
+}
+
+var GROUP_ORDER = { tiled: 0, floating: 1, minimized: 2 }
+
 // The open apps on one monitor ("" for every monitor), one item per app with
-// its windows in screen order. An app takes the place of its main window, the
-// first of its windows in that order. Each window is
-// { key, hasEntry, monitorName, workspaceId, minimized, x, y, address, ... }.
+// its windows in screen order: the tiled apps, then the floating ones, then
+// the minimized ones. Within a group an app takes the place of its main
+// window, the first of its windows in that order. Each window is
+// { key, hasEntry, monitorName, workspaceId, minimized, floating, x, y,
+// address, ... }; each item is { key, group, windows }.
 function buildItems(windows, monitorName) {
   var monitor = String(monitorName || "")
   var shown = (windows || []).filter(function(window) {
@@ -103,12 +120,31 @@ function buildItems(windows, monitorName) {
   for (var i = 0; i < shown.length; i++) {
     var window = shown[i]
     if (!byKey[window.key]) {
-      byKey[window.key] = { key: window.key, windows: [] }
+      byKey[window.key] = { key: window.key, group: "", windows: [] }
       items.push(byKey[window.key])
     }
     byKey[window.key].windows.push(window)
   }
+  items.forEach(function(item, index) {
+    item.group = appGroup(item.windows)
+    item.order = index
+  })
+  // Stable: each group keeps the order of the apps' main windows.
+  items.sort(function(a, b) { return GROUP_ORDER[a.group] - GROUP_ORDER[b.group] || a.order - b.order })
+  items.forEach(function(item) { delete item.order })
   return items
+}
+
+// Where the line between the tiled and the floating apps goes: the index of
+// the first floating item, only when the bar has apps of both kinds; else -1.
+function separatorIndex(items) {
+  var list = items || []
+  var tiled = false
+  for (var i = 0; i < list.length; i++) {
+    if (list[i].group === "tiled") tiled = true
+    else if (list[i].group === "floating") return tiled ? i : -1
+  }
+  return -1
 }
 
 // The window a click brings forward: those on the workspace in front of the
@@ -151,7 +187,9 @@ if (typeof module !== "undefined") {
     webAppEntryId: webAppEntryId,
     iconCandidates: iconCandidates,
     compareWindows: compareWindows,
+    appGroup: appGroup,
     buildItems: buildItems,
+    separatorIndex: separatorIndex,
     pickWindow: pickWindow,
     windowAddress: windowAddress
   }

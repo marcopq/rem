@@ -78,6 +78,49 @@ test("helpers and special workspaces stay out; minimized windows stay in", () =>
   assert.deepStrictEqual(keys(items), ["m"])
 })
 
+test("an app whose windows all float goes after the tiled apps", () => {
+  const items = model.buildItems([win("f", 1, 10, { floating: true }), win("a", 1, 400), win("b", 2, 10)], "DP-2")
+  assert.deepStrictEqual(keys(items), ["a", "b", "f"])
+  assert.deepStrictEqual(items.map((item) => item.group), ["tiled", "tiled", "floating"])
+})
+
+test("an app with a tiled window stays with the tiled apps, its floating dialog too", () => {
+  const items = model.buildItems(
+    [win("m", 1, 10, { floating: true }), win("a", 1, 400), win("m", 1, 900)],
+    "DP-2"
+  )
+  assert.deepStrictEqual(keys(items), ["m", "a"])
+  assert.strictEqual(items[0].group, "tiled")
+})
+
+test("floating apps follow their windows like the tiled ones", () => {
+  const items = model.buildItems(
+    [win("g", 2, 10, { floating: true }), win("f", 1, 900, { floating: true }), win("e", 1, 30, { floating: true })],
+    "DP-2"
+  )
+  assert.deepStrictEqual(keys(items), ["e", "f", "g"])
+})
+
+test("minimized apps go last, after the floating ones", () => {
+  const items = model.buildItems(
+    [win("m", -99, 0, { minimized: true }), win("f", 1, 10, { floating: true }), win("a", 1, 400)],
+    "DP-2"
+  )
+  assert.deepStrictEqual(keys(items), ["a", "f", "m"])
+  assert.deepStrictEqual(items.map((item) => item.group), ["tiled", "floating", "minimized"])
+})
+
+test("the separator stands between tiled and floating apps, only when there are both", () => {
+  const tiled = win("a", 1, 10)
+  const floating = win("f", 1, 10, { floating: true })
+  const minimized = win("m", -99, 0, { minimized: true })
+  assert.strictEqual(model.separatorIndex(model.buildItems([tiled, floating, minimized], "DP-2")), 1)
+  assert.strictEqual(model.separatorIndex(model.buildItems([floating, minimized], "DP-2")), -1)
+  assert.strictEqual(model.separatorIndex(model.buildItems([tiled, minimized], "DP-2")), -1)
+  assert.strictEqual(model.separatorIndex(model.buildItems([floating], "DP-2")), -1)
+  assert.strictEqual(model.separatorIndex([]), -1)
+})
+
 test("a click picks the window in front, then cycles", () => {
   const windows = [
     { workspaceId: 2, minimized: false, activated: false },
