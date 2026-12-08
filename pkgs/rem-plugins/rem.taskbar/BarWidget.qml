@@ -12,9 +12,8 @@ import "TaskbarModel.js" as Model
 // (cycling through several); middle click opens a new one. The focused app
 // shows its name beside its icon. Apps whose windows all float come after the
 // tiled ones, past a thin line, and minimized apps last. An app with no window
-// on screen right now is dimmed, unless it is focused. Settings (inline in its
-// shell.json entry): `maxLabelWidth`, the widest that name gets; `dimOpacity`,
-// how opaque a dimmed app is.
+// on screen right now is dimmed, unless it is focused. Setting (inline in its
+// shell.json entry): `maxLabelWidth`, the widest that name gets.
 BarWidget {
   id: root
   moduleName: "rem.taskbar"
@@ -32,11 +31,6 @@ BarWidget {
   readonly property real labelPadding: Style.space(8)
   // How much a hovered icon grows, as on the dock.
   readonly property real hoverScale: 1.15
-  // An app with no window on screen (setting `dimOpacity`, 0 to 1).
-  readonly property real dimOpacity: {
-    var value = Number(root.setting("dimOpacity", 0.65))
-    return isNaN(value) ? 0.65 : Math.max(0, Math.min(1, value))
-  }
   readonly property color foreground: root.bar ? root.bar.barForeground : Commons.Color.foreground
 
   // Entries that can claim a terminal app's or a web app's window.
@@ -364,16 +358,15 @@ BarWidget {
             readonly property bool focused: !!modelData && modelData.windows.some(function(window) { return window.toplevel.activated })
             // Only the focused app names itself, and only across a horizontal bar.
             readonly property bool named: focused && !root.vertical
-            // Dimmed while none of its windows is on screen, unless focused:
-            // its own opacity, since WidgetButton's `dimmed` is a fixed 0.45.
-            // WidgetButton's Behavior fades it.
+            // Dimmed while none of its windows is on screen, unless focused,
+            // as the bar dims its widgets (WidgetButton's `dimmed`, faded).
             readonly property bool onScreen: !!modelData && modelData.windows.some(function(window) { return window.onScreen })
             readonly property string appName: root.nameFor(key)
 
             bar: root.bar
             hasVisualContent: true
             labelVisible: false
-            opacity: focused || onScreen ? 1 : root.dimOpacity
+            dimmed: !focused && !onScreen
             fixedWidth: root.slotSize + (named ? Math.min(root.maxLabelWidth, nameText.implicitWidth) + root.labelPadding : 0)
             fixedHeight: root.slotSize
             // The focused app's name is on the bar already; its tooltip only adds
