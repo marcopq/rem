@@ -29,6 +29,10 @@ let
       vars = { inherit hostName hostRepoInside; };
     }
     {
+      name = "shell-apply";
+      deps = [ coreutils ];
+    }
+    {
       name = "try";
       deps = [ ];
     }

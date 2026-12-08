@@ -1,10 +1,12 @@
 # rem's side of Omarchy's shell (Quickshell): the layout in ~/.config/omarchy/shell.json and the
 # shell plugins from pkgs/rem-plugins. Imported by home/hyprland.nix.
 #
-# shell.json is the shell's own file (the bar, `omarchy plugin` and `omarchy bar` rewrite it), so
-# it is only seeded when missing; on every switch just the keys in `managed` are merged in.
-# The shell reloads on every write to shell.json and on any event in ~/.config/omarchy/plugins,
-# so both are only touched when something actually changes.
+# shell.json is the shell's own file (the bar, Setup, `omarchy plugin` and `omarchy dock` rewrite
+# it), so it is only seeded when missing. Plugin and dock settings are applied through Omarchy's
+# own commands by rem-shell-apply, once each (a marker per action in ~/.local/state/rem/applied),
+# so what the user changes afterwards sticks. It runs at login (Omarchy's post-boot hook) and,
+# best-effort, on switch. The shell reloads on every write to shell.json and on any event in
+# ~/.config/omarchy/plugins, so both are only touched when something actually changes.
 {
   config,
   lib,
@@ -32,8 +34,9 @@ let
 
   # The first layout, a trimmed copy of upstream's config/omarchy/shell.json. Format:
   # docs/omarchy-shell.md in Omarchy. Built-in plugins run unless listed in disabledPlugins;
-  # bar widgets show only where the layout places them.
-  shellConfig = lib.recursiveUpdate {
+  # bar widgets show only where the layout places them. It already holds what `actions` sets,
+  # so a fresh seed shows no disabled plugin or dock before rem-shell-apply runs.
+  shellConfig = {
     version = 1;
     idle = {
       # 0 disables each one (shell/plugins/services/idle/Service.qml). The screen still turns
@@ -77,46 +80,46 @@ let
         "omarchy-browser"
         "omarchy-terminal"
       ];
+      # The bar's taskbar (rem.taskbar) replaces the dock. The dock plugin stays enabled: it
+      # holds the app grid that Menu > Apps and Super+Alt+Space open (`omarchy.dock apps`).
+      # "off" never maps its window (DockModel.js normalizeVisibility, DockWindow.qml `present`).
+      visibility = dockVisibility;
     };
-  } managed;
-
-  # Merged into shell.json on every switch with jq's `*`: objects merge key by key, arrays are
-  # replaced whole. `plugins` is left alone, since `omarchy plugin add` lists its plugins there.
-  managed = {
     inherit disabledPlugins;
-    # The bar's taskbar (rem.taskbar) replaces the dock. The dock plugin stays enabled: it
-    # holds the app grid that Menu > Apps and Super+Alt+Space open (`omarchy.dock apps`).
-    # "off" never maps its window (DockModel.js normalizeVisibility, DockWindow.qml `present`).
-    dock.visibility = "off";
   };
+  dockVisibility = "off";
+
+  # What rem-shell-apply runs, each once (pkgs/rem-cli/rem-shell-apply.sh): enable rem's plugins,
+  # disable the unwanted built-ins, hide the dock. A new entry is applied on the next switch or
+  # login; deleting its marker applies it again.
+  actions =
+    map (drv: "enable:${drv.id}") plugins
+    ++ map (id: "disable:${id}") disabledPlugins
+    ++ [ "dock-visibility:${dockVisibility}" ];
+  apply = "${ownPkgs.rem-cli}/bin/rem-shell-apply";
 
   shellSeedFile = pkgs.writeText "shell.json" (builtins.toJSON shellConfig);
-  shellManagedFile = pkgs.writeText "shell-managed.json" (builtins.toJSON managed);
+  markerDir = "${config.xdg.stateHome}/rem/applied";
 
   pluginDir = "${config.xdg.configHome}/omarchy/plugins";
   # Outside pluginDir, which the shell watches.
   managedList = "${config.xdg.configHome}/omarchy/.rem-shell-managed";
 in
 {
+  # A fresh shell.json starts over: every action is applied again.
   home.activation.remShellConfig = lib.hm.dag.entryAfter [ "linkGeneration" ] (
-    let
-      target = "${config.xdg.configHome}/omarchy/shell.json";
-    in
     remLib.seedFile {
-      inherit target;
+      target = "${config.xdg.configHome}/omarchy/shell.json";
       source = shellSeedFile;
-    }
-    + remLib.mergeJsonFile {
-      inherit target;
-      source = shellManagedFile;
+      onSeed = "run rm -rf ${lib.escapeShellArg markerDir}";
     }
   );
 
   # Links each plugin as pluginDir/<id> (a home.file link would be rewritten every generation,
-  # reloading every plugin). Reconcile only: a right link is left alone, a real directory there
-  # (a plugin being developed, or one from `omarchy plugin add`) is the user's, and links of
-  # plugins no longer declared are removed.
-  home.activation.remShellPlugins = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
+  # reloading every plugin). Reconcile only: a right link is left alone, a real directory or file
+  # there (a plugin being developed, or one from `omarchy plugin add`) is the user's, and links
+  # of plugins no longer declared are removed.
+  home.activation.remShellPlugins = lib.hm.dag.entryAfter [ "remShellConfig" ] ''
     pluginDir=${lib.escapeShellArg pluginDir}
     managedList=${lib.escapeShellArg managedList}
     declared=""
@@ -125,8 +128,8 @@ in
       id=${lib.escapeShellArg drv.id}
       target=$(readlink -f ${drv}/plugin)
       declared+="$id"$'\n'
-      if [ -d "$pluginDir/$id" ] && [ ! -L "$pluginDir/$id" ]; then
-        echo "remShellPlugins: $pluginDir/$id is a real directory, left as is"
+      if [ -e "$pluginDir/$id" ] && [ ! -L "$pluginDir/$id" ]; then
+        echo "remShellPlugins: $pluginDir/$id is not a link, left as is"
       elif [ "$(readlink "$pluginDir/$id" 2>/dev/null || true)" != "$target" ]; then
         run ln -sfn "$target" "$pluginDir/$id"
       fi
@@ -142,5 +145,20 @@ in
     if [ -z "''${DRY_RUN:-}" ] && ! printf '%s' "$declared" | cmp -s - "$managedList"; then
       printf '%s' "$declared" >"$managedList"
     fi
+  '';
+
+  # Best-effort: only with the shell running, and a failure never stops the switch (the login
+  # hook below tries again).
+  home.activation.remShellApply = lib.hm.dag.entryAfter [ "remShellPlugins" ] ''
+    if [ -z "''${DRY_RUN:-}" ]; then
+      ${pkgs.coreutils}/bin/timeout 120 ${apply} ${lib.escapeShellArgs actions} ||
+        echo "remShellApply: not every shell setting was applied; the next login tries again" >&2
+    fi
+  '';
+
+  # Omarchy's autostart runs `omarchy-hook post-boot` at login, which runs each file here with
+  # bash. --wait: the shell may still be starting.
+  xdg.configFile."omarchy/hooks/post-boot.d/rem-shell-apply".text = ''
+    exec ${apply} --wait ${lib.escapeShellArgs actions}
   '';
 }
