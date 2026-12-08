@@ -258,8 +258,10 @@ BarWidget {
     Util.execArgv(["uwsm-app", "--", "gtk-launch", "--", entry.id + ".desktop"])
   }
 
+  // Picks a window on, or brings a minimized one to, the workspace in front
+  // on this bar's monitor (the focused one in the look preview).
   function activate(item) {
-    var monitor = Hyprland.focusedMonitor
+    var monitor = root.monitor || Hyprland.focusedMonitor
     var workspaceId = monitor && monitor.activeWorkspace ? monitor.activeWorkspace.id : -1
     var index = Model.pickWindow(item.windows.map(function(window) {
       return { workspaceId: window.workspaceId, minimized: window.minimized, activated: window.toplevel.activated }
