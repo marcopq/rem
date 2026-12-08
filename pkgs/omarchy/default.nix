@@ -263,12 +263,20 @@ stdenvNoCC.mkDerivation {
     install -m755 ${./bin}/* $libexec/
     patchShebangs --host $libexec
 
+    # Helpers that other scripts `source` by name from PATH (omarchy-shell-config, ...) stay
+    # plain links: a wrapper would exec the helper and replace the script sourcing it, which
+    # then silently did nothing (omarchy-dock, omarchy-bar). The caller's wrapper sets PATH.
+    sourced=" $(grep -hoE '^\s*(source|\.) omarchy-[a-z-]+' $libexec/* | awk '{print $2}' | sort -u | tr '\n' ' ')"
     for script in $libexec/*; do
       name=$(basename "$script")
-      makeWrapper "$script" "$share/bin/$name" \
-        --prefix PATH : "$share/bin:${runtimePath}" \
-        --set-default OMARCHY_PATH "$share" \
-        --prefix GI_TYPELIB_PATH : "${glib.out}/lib/girepository-1.0"
+      if [[ $sourced == *" $name "* ]]; then
+        ln -s "$script" "$share/bin/$name"
+      else
+        makeWrapper "$script" "$share/bin/$name" \
+          --prefix PATH : "$share/bin:${runtimePath}" \
+          --set-default OMARCHY_PATH "$share" \
+          --prefix GI_TYPELIB_PATH : "${glib.out}/lib/girepository-1.0"
+      fi
       ln -s "$share/bin/$name" "$out/bin/$name"
     done
 
