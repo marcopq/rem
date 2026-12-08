@@ -146,7 +146,7 @@ in
   # Links each plugin as pluginDir/<id> (a home.file link would be rewritten every generation,
   # reloading every plugin). Reconcile only: a right link is left alone, a real directory or file
   # there (a plugin being developed, or one from `omarchy plugin add`) is the user's, and links
-  # of plugins no longer declared are removed.
+  # of plugins no longer declared are removed, with their `enable:` marker.
   home.activation.remShellPlugins = lib.hm.dag.entryAfter [ "remShellConfig" ] ''
     # Activation is one bash script: every variable here is prefixed to keep it apart.
     remShellPlugins_pluginDir=${lib.escapeShellArg pluginDir}
@@ -171,6 +171,8 @@ in
         [ -n "$remShellPlugins_old" ] || continue
         if ! grep -qxF -- "$remShellPlugins_old" <<<"$remShellPlugins_declared" && [ -L "$remShellPlugins_pluginDir/$remShellPlugins_old" ]; then
           run rm -f "$remShellPlugins_pluginDir/$remShellPlugins_old"
+          # So declaring it again enables it again.
+          run rm -f ${lib.escapeShellArg markerDir}/"enable:$remShellPlugins_old"
         fi
       done <"$remShellPlugins_managedList"
     fi
