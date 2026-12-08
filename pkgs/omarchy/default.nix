@@ -90,6 +90,9 @@ let
   # agent/model manager scripts excluded from $OMARCHY_PATH/bin. Every other upstream script
   # (including omarchy-provision-next-boot) is packaged so enabling plugins or menu items in
   # home/ never needs an os/ edit.
+  # Kept despite the exclusion above: renders a plugin's bar widget to a PNG for agents writing
+  # shell plugins (the omarchy-make-plugin skill, home/agents.nix).
+  keptScripts = [ "omarchy-agent-look-plugin" ];
   excludedScriptsRegex = "^(omarchy-pkg-|omarchy-install-|omarchy-remove-|omarchy-update|omarchy-upgrade-|omarchy-channel-|omarchy-migrate|omarchy-reinstall|omarchy-refresh-|omarchy-apply-|omarchy-boot-|omarchy-hibernation-|omarchy-kernel$|omarchy-snapshot$|omarchy-sudo-|omarchy-setup-security-|omarchy-setup-hostname$|omarchy-dns$|omarchy-locale-|omarchy-mise-|omarchy-provision-(first-run|hardware|owner|user)$|omarchy-system-factory-reset|omarchy-realtime-repair$|omarchy-agent|omarchy-models|omarchy-openclaw-|omarchy-games-|omarchy-dev-|omarchy-windows-vm$)";
 
   # nixarchy: quickshell 0.3.2's WlSessionLock::unlock() emits lockStateChanged only after
@@ -185,42 +188,55 @@ stdenvNoCC.mkDerivation {
   dontConfigure = true;
 
   buildPhase = ''
-    runHook preBuild
+        runHook preBuild
 
-    # Python helpers the shell runs by absolute path.
-    substituteInPlace shell/Commons/InputMethodState.qml shell/plugins/services/idle/Service.qml \
-      --replace-fail '"/usr/bin/python3"' '"${pythonEnv}/bin/python3"'
+        # Python helpers the shell runs by absolute path.
+        substituteInPlace shell/Commons/InputMethodState.qml shell/plugins/services/idle/Service.qml \
+          --replace-fail '"/usr/bin/python3"' '"${pythonEnv}/bin/python3"'
 
-    # omarchy-hw-software-rendering loads EGL and GBM with ctypes by soname, which finds
-    # nothing outside an FHS system.
-    substituteInPlace bin/omarchy-hw-software-rendering \
-      --replace-fail '"libEGL.so.1"' '"${libglvnd}/lib/libEGL.so.1"' \
-      --replace-fail '"libGLESv2.so.2"' '"${libglvnd}/lib/libGLESv2.so.2"' \
-      --replace-fail '"libgbm.so.1"' '"${libgbm}/lib/libgbm.so.1"'
-    substituteInPlace bin/omarchy-hyprland-reload-guard \
-      --replace-fail '/usr/bin/hyprctl' '${hyprland}/bin/hyprctl'
+        # omarchy-hw-software-rendering loads EGL and GBM with ctypes by soname, which finds
+        # nothing outside an FHS system.
+        substituteInPlace bin/omarchy-hw-software-rendering \
+          --replace-fail '"libEGL.so.1"' '"${libglvnd}/lib/libEGL.so.1"' \
+          --replace-fail '"libGLESv2.so.2"' '"${libglvnd}/lib/libGLESv2.so.2"' \
+          --replace-fail '"libgbm.so.1"' '"${libgbm}/lib/libgbm.so.1"'
+        substituteInPlace bin/omarchy-hyprland-reload-guard \
+          --replace-fail '/usr/bin/hyprctl' '${hyprland}/bin/hyprctl'
 
-    # The login screen (default/splash: greeter.lua and ui/greeter.qml with the QML it loads),
-    # started by greetd through $out/libexec/omarchy-greetd instead of upstream's
-    # default/splash/greeter. Ported from nixarchy (github olafkfreund/nixarchy, MIT): the
-    # session, colours file and font come from the launcher and the store, not /usr or /var.
-    substituteInPlace default/splash/greeter.lua \
-      --replace-fail '/usr/share/omarchy/default/splash/ui/greeter.qml' \
-      "$out/share/omarchy/default/splash/ui/greeter.qml"
-    substituteInPlace default/splash/ui/greeter.qml \
-      --replace-fail 'readonly property var session: ["/usr/share/omarchy/default/splash/login-session"]' \
-      'readonly property var session: [Quickshell.env("OMARCHY_GREETER_SESSION") ?? ""]' \
-      --replace-fail 'path: "/var/lib/omarchy/login/colors"' \
-      'path: Quickshell.env("OMARCHY_GREETER_COLORS") ?? ""'
-    substituteInPlace default/splash/ui/Splash.qml \
-      --replace-fail 'file:///usr/share/fonts/noto/NotoSansMono-Regular.ttf' \
-      'file://${dejavu_fonts}/share/fonts/truetype/DejaVuSansMono.ttf'
+        # The preview's QML uses the bare Color singleton, which Qt 6.12's own Color type shadows
+        # (docs/omarchy-shell.md, "Theme tokens"): qualify it as the shell does. With the
+        # display on it starts Quickshell through Hyprland, whose PATH lacks it: give its store path.
+        substituteInPlace bin/omarchy-agent-look-plugin \
+          --replace-fail 'exec timeout 20 quickshell' 'exec timeout 20 ${quickshellPatched}/bin/quickshell' \
+          --replace-fail 'import qs.Commons
+    ' 'import qs.Commons
+    import qs.Commons as Commons
+    ' \
+          --replace-fail 'color: Color.background' 'color: Commons.Color.background' \
+          --replace-fail '(Color.bar && Color.bar.background) ? Color.bar.background' \
+          '(Commons.Color.bar && Commons.Color.bar.background) ? Commons.Color.bar.background'
 
-    # Empty base menu: the menu lives in ~/.config/omarchy/extensions/omarchy-menu.jsonc
-    # (home/hyprland.nix) so edits apply without root and reload live.
-    printf '{}\n' > default/omarchy/omarchy-menu.jsonc
+        # The login screen (default/splash: greeter.lua and ui/greeter.qml with the QML it loads),
+        # started by greetd through $out/libexec/omarchy-greetd instead of upstream's
+        # default/splash/greeter. Ported from nixarchy (github olafkfreund/nixarchy, MIT): the
+        # session, colours file and font come from the launcher and the store, not /usr or /var.
+        substituteInPlace default/splash/greeter.lua \
+          --replace-fail '/usr/share/omarchy/default/splash/ui/greeter.qml' \
+          "$out/share/omarchy/default/splash/ui/greeter.qml"
+        substituteInPlace default/splash/ui/greeter.qml \
+          --replace-fail 'readonly property var session: ["/usr/share/omarchy/default/splash/login-session"]' \
+          'readonly property var session: [Quickshell.env("OMARCHY_GREETER_SESSION") ?? ""]' \
+          --replace-fail 'path: "/var/lib/omarchy/login/colors"' \
+          'path: Quickshell.env("OMARCHY_GREETER_COLORS") ?? ""'
+        substituteInPlace default/splash/ui/Splash.qml \
+          --replace-fail 'file:///usr/share/fonts/noto/NotoSansMono-Regular.ttf' \
+          'file://${dejavu_fonts}/share/fonts/truetype/DejaVuSansMono.ttf'
 
-    runHook postBuild
+        # Empty base menu: the menu lives in ~/.config/omarchy/extensions/omarchy-menu.jsonc
+        # (home/hyprland.nix) so edits apply without root and reload live.
+        printf '{}\n' > default/omarchy/omarchy-menu.jsonc
+
+        runHook postBuild
   '';
 
   installPhase = ''
@@ -231,10 +247,11 @@ stdenvNoCC.mkDerivation {
     mkdir -p $share/bin $libexec $out/bin $out/share/fonts/truetype
     cp -r shell default config applications themes icons icon.png logo.svg version $share/
     excluded_re=${lib.escapeShellArg excludedScriptsRegex}
+    kept=" ${lib.concatStringsSep " " keptScripts} "
     for path in bin/*; do
       [ -f "$path" ] || continue
       script=$(basename "$path")
-      if [[ $script =~ $excluded_re ]]; then
+      if [[ $script =~ $excluded_re && $kept != *" $script "* ]]; then
         continue
       fi
       install -m755 "$path" "$libexec/"
