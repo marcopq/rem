@@ -1,7 +1,6 @@
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland
-import Quickshell.Widgets
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
@@ -27,6 +26,8 @@ BarWidget {
   // The focused app's name, cut short past this width (setting `maxLabelWidth`).
   readonly property int maxLabelWidth: Number(root.setting("maxLabelWidth", Style.space(160)))
   readonly property real labelPadding: Style.space(8)
+  // How much a hovered icon grows, as on the dock.
+  readonly property real hoverScale: 1.15
   readonly property color foreground: root.bar ? root.bar.barForeground : Commons.Color.foreground
 
   // Entries that can claim a terminal app's or a web app's window.
@@ -256,24 +257,33 @@ BarWidget {
 
       // A grid of app squares reads as "all apps" in any icon theme. Copied
       // from Omarchy's dock (shell/plugins/dock/DockWindow.qml, AppsSlot; MIT),
-      // tinted with the bar's foreground.
-      Grid {
-        // Snapped to device pixels, so a scaled display can use its half steps.
-        readonly property real square: Math.round(root.iconSize * 0.185 * Screen.devicePixelRatio) / Screen.devicePixelRatio
-
+      // tinted with the bar's foreground. Hovered, it grows like the icons.
+      Item {
         anchors.centerIn: parent
-        columns: 3
-        spacing: Math.round(root.iconSize * 0.09)
-        scale: appsButton.pressScale
+        width: root.iconSize
+        height: root.iconSize
+        scale: appsButton.tooltipHovered ? root.hoverScale : 1
 
-        Repeater {
-          model: 9
+        Behavior on scale { NumberAnimation { duration: Style.duration(120); easing.type: Easing.OutCubic } }
 
-          delegate: Rectangle {
-            width: parent.square
-            height: parent.square
-            radius: Math.max(1, Math.round(parent.square * 0.2))
-            color: root.foreground
+        Grid {
+          // Snapped to device pixels, so a scaled display can use its half steps.
+          readonly property real square: Math.round(root.iconSize * 0.185 * Screen.devicePixelRatio) / Screen.devicePixelRatio
+
+          anchors.centerIn: parent
+          columns: 3
+          spacing: Math.round(root.iconSize * 0.09)
+          scale: appsButton.pressScale
+
+          Repeater {
+            model: 9
+
+            delegate: Rectangle {
+              width: parent.square
+              height: parent.square
+              radius: Math.max(1, Math.round(parent.square * 0.2))
+              color: root.foreground
+            }
           }
         }
       }
@@ -319,13 +329,29 @@ BarWidget {
           NumberAnimation { duration: Style.duration(180); easing.type: Easing.OutCubic }
         }
 
-        IconImage {
+        // Hovered, only the icon grows, as on the dock; the press shrinks the
+        // image inside it, so the two never pull on the same scale.
+        Item {
           x: (root.slotSize - width) / 2
           anchors.verticalCenter: parent.verticalCenter
-          implicitSize: root.iconSize
-          source: root.iconFor(button.key)
-          asynchronous: true
-          scale: button.pressScale
+          width: root.iconSize
+          height: root.iconSize
+          scale: button.tooltipHovered ? root.hoverScale : 1
+
+          Behavior on scale { NumberAnimation { duration: Style.duration(120); easing.type: Easing.OutCubic } }
+
+          // Drawn from twice its size and mipmapped, so it stays sharp on a
+          // scaled screen and while it grows (DockWindow.qml, AppIcon).
+          Image {
+            anchors.fill: parent
+            source: root.iconFor(button.key)
+            sourceSize: Qt.size(root.iconSize * 2, root.iconSize * 2)
+            fillMode: Image.PreserveAspectFit
+            asynchronous: true
+            smooth: true
+            mipmap: true
+            scale: button.pressScale
+          }
         }
 
         // Cut by the button's edge while it grows or shrinks.
