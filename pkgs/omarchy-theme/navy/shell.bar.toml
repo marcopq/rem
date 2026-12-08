@@ -1,6 +1,6 @@
 # The shell's [bar] section for this theme. omarchy-theme-set-templates replaces the generated
 # section with this whole file, so it repeats upstream's keys (default/themed/shell.toml.tpl)
-# with the colours from ./colors.toml (background, foreground, red); only the height differs.
+# with the colours from ./colors.toml (background, foreground, red); only the sizes differ.
 [bar]
 background       = "#171c2b"
 background-alpha = 1.0
@@ -10,3 +10,10 @@ scale-with-font  = true
 # Top bar height (upstream: 26).
 size-horizontal  = 32
 size-vertical    = 28
+# The bar's icons grown with the height, x1.23 (upstream, shell/Commons/Style.qml: icon-slot 27,
+# icon-canvas 16, icon-font 13, icon-size 12, status-slot 21).
+icon-slot        = 33
+icon-canvas      = 20
+icon-font        = 16
+icon-size        = 15
+status-slot      = 26
