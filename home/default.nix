@@ -16,8 +16,8 @@
 
   home.packages = with pkgs; [
     brave-origin
-    # The user's own commands (rem-*, pkgs/rem).
-    (import ../pkgs { inherit pkgs inputs hostName; }).rem
+    # The user's own commands (rem-*, pkgs/rem-cli).
+    (import ../pkgs { inherit pkgs inputs hostName; }).rem-cli
   ];
 
   xdg.mimeApps = {

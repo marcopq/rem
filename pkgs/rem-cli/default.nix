@@ -56,7 +56,7 @@ let
     };
 in
 symlinkJoin {
-  name = "rem";
+  name = "rem-cli";
   paths = map mkCommand commands;
   passthru = { inherit hostRepoInside; };
   meta.description = "The user's own commands (rem-*)";

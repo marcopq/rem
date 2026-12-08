@@ -33,8 +33,8 @@ let
   serverPort = 3775; # inside, behind the socket on 3774
   applyUnitPath = "/org/freedesktop/systemd1/unit/nixos_2dapply_2eservice";
   # The user's commands; rem-build runs on the host and in the sandbox.
-  rem = (import ../pkgs { inherit pkgs inputs hostName; }).rem;
-  hostRepoInside = rem.hostRepoInside; # the user's repo, read-only, inside the sandbox
+  rem-cli = (import ../pkgs { inherit pkgs inputs hostName; }).rem-cli;
+  hostRepoInside = rem-cli.hostRepoInside; # the user's repo, read-only, inside the sandbox
   agentRepoInBuild = "/run/agent-repo"; # the agent's clone, read-only, inside the build sandbox
 
   # Instructions for the sandboxed agents: Claude reads ~/.claude/CLAUDE.md, Gemini (Antigravity,
@@ -246,7 +246,7 @@ let
   sandboxBin = pkgs.symlinkJoin {
     name = "agent-sandbox-bin";
     paths = [
-      rem
+      rem-cli
       nixosApplyClient
       seedSandbox
       agentT3code
@@ -694,7 +694,7 @@ in
 {
   home.packages = [
     agentSandbox
-    rem # also in home/default.nix; listed so this module stands alone
+    rem-cli # also in home/default.nix; listed so this module stands alone
     pkgs.zed-editor
   ];
 

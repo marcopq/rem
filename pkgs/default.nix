@@ -37,5 +37,5 @@ rec {
   omarchy-theme = pkgs.callPackage ./omarchy-theme {
     inherit omarchySrc omarchyVersion;
   };
-  rem = pkgs.callPackage ./rem { inherit hostName; };
+  rem-cli = pkgs.callPackage ./rem-cli { inherit hostName; };
 }
