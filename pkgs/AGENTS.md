@@ -16,3 +16,8 @@ Rules for this folder, which holds every package the flake builds itself.
   exclusion filter, and upstream app recipes from `inputs.nixarchy` are wired in
   `pkgs/default.nix`. Never modify Omarchy's scripts to change their behaviour; write a `rem-*`
   instead.
+- `pkgs/omarchy` is Omarchy adapted to NixOS only (store paths, NixOS breakage, nixarchy's
+  fixes); rem's own behaviour never goes there. To change the shell, take the first step that
+  works: its config (`shell.json`, `shell.toml`), an own plugin (`rem.<name>`), a clone of the
+  built-in (`omarchy plugin clone`) kept in `pkgs/rem-plugins` as `rem.<name>`, and last a pull
+  request upstream (Omarchy's `omarchy-contribute` skill).
