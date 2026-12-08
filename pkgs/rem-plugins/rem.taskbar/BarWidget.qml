@@ -8,9 +8,8 @@ import qs.Ui
 import "TaskbarModel.js" as Model
 
 // A taskbar for the bar, modelled on Omarchy's dock: the dock's apps button,
-// then pinned apps and running apps, one button per app. Left click focuses the app's window (cycling
-// through several) or launches it; middle click opens a new one. Settings
-// (inline in its shell.json entry): `pinned`, a list of desktop ids.
+// then the open apps, one button per app. Left click focuses the app's window
+// (cycling through several); middle click opens a new one.
 BarWidget {
   id: root
   moduleName: "rem.taskbar"
@@ -20,7 +19,6 @@ BarWidget {
 
   Commons.Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
 
-  readonly property var pinned: Model.pinnedIds(root.setting("pinned", Model.DEFAULT_PINNED))
   // A square slot across the bar, and an icon that fills most of it.
   readonly property int slotSize: root.barSize
   readonly property int iconSize: Math.round(root.barSize * 0.625)
@@ -62,11 +60,9 @@ BarWidget {
     return id ? DesktopEntries.byId(id) : null
   }
 
-  // Pinned apps that are not installed are left out until they are.
   readonly property var items: {
+    // Read so a new or removed desktop entry rebuilds the list.
     var appsRevision = DesktopEntries.applications.values.length
-    var pinned = root.pinned.filter(function(id) { return !!DesktopEntries.byId(id) })
-
     var windows = []
     var toplevels = Hyprland.toplevels.values
     for (var i = 0; i < toplevels.length; i++) {
@@ -78,7 +74,7 @@ BarWidget {
       if (toplevel.parent && !minimized) continue
       var entry = root.entryForAppId(toplevel.appId)
       windows.push({
-        key: entry ? Model.standInKey(entry.id, entry.categories, pinned) : toplevel.appId,
+        key: entry ? entry.id : toplevel.appId,
         hasEntry: !!entry && !entry.noDisplay,
         workspaceId: workspace ? workspace.id : -1,
         minimized: minimized,
@@ -86,7 +82,7 @@ BarWidget {
         toplevel: toplevel
       })
     }
-    return Model.buildItems(pinned, windows)
+    return Model.buildItems(windows)
   }
 
   function iconFor(item) {

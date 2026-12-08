@@ -2,24 +2,6 @@
 // which window a click brings forward. Trimmed from Omarchy's dock
 // (shell/plugins/dock/DockModel.js, https://github.com/basecamp/omarchy, MIT).
 
-var DEFAULT_PINNED = ["folio", "omarchy-browser", "omarchy-terminal"]
-
-function normalizeId(value) {
-  var id = String(value || "").trim()
-  if (id.slice(-8) === ".desktop") id = id.slice(0, -8)
-  return id
-}
-
-function pinnedIds(source) {
-  var list = Array.isArray(source) ? source : DEFAULT_PINNED
-  var ids = []
-  for (var i = 0; i < list.length; i++) {
-    var id = normalizeId(list[i])
-    if (id && ids.indexOf(id) === -1) ids.push(id)
-  }
-  return ids
-}
-
 // Only app windows on regular workspaces belong in the taskbar. Helpers
 // without a visible desktop entry and anything on a special workspace, such
 // as the scratchpad, stay out of it. A minimized window always belongs, since
@@ -88,44 +70,19 @@ function iconCandidates(entryIcon, key) {
   return names
 }
 
-// A pinned Terminal or Browser (Omarchy's launchers for the default ones)
-// claims the windows of any app in its category, unless that app is pinned.
-var STAND_INS = [
-  { id: "omarchy-terminal", category: "TerminalEmulator" },
-  { id: "omarchy-browser", category: "WebBrowser" }
-]
-
-function standInKey(key, categories, pinned) {
-  var pins = pinned || []
-  if (pins.indexOf(key) >= 0) return key
-  for (var i = 0; i < STAND_INS.length; i++) {
-    var standIn = STAND_INS[i]
-    if (key !== standIn.id && pins.indexOf(standIn.id) >= 0 && (categories || []).indexOf(standIn.category) >= 0)
-      return standIn.id
-  }
-  return key
-}
-
-// Pinned apps first, in pin order, whether or not they run; then running apps
-// in the order their first window appeared. Each window is
+// Running apps in the order their first window appeared. Each window is
 // { key, hasEntry, workspaceId, minimized, ... }.
-function buildItems(pinned, windows) {
+function buildItems(windows) {
   var items = []
   var byKey = {}
-
-  function itemFor(key, isPinned) {
-    if (!byKey[key]) {
-      byKey[key] = { key: key, pinned: isPinned, windows: [] }
-      items.push(byKey[key])
+  for (var i = 0; i < (windows || []).length; i++) {
+    var window = windows[i]
+    if (!isTaskWindow(window)) continue
+    if (!byKey[window.key]) {
+      byKey[window.key] = { key: window.key, windows: [] }
+      items.push(byKey[window.key])
     }
-    return byKey[key]
-  }
-
-  for (var i = 0; i < (pinned || []).length; i++) {
-    if (pinned[i]) itemFor(pinned[i], true)
-  }
-  for (var j = 0; j < (windows || []).length; j++) {
-    if (isTaskWindow(windows[j])) itemFor(windows[j].key, false).windows.push(windows[j])
+    byKey[window.key].windows.push(window)
   }
   return items
 }

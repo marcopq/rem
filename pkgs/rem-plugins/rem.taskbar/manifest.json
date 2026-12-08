@@ -4,12 +4,12 @@
   "name": "Taskbar",
   "version": "1.0.0",
   "author": "rem",
-  "description": "Pinned and running apps in the bar, like the dock",
+  "description": "The open apps in the bar, like the dock",
   "kinds": ["bar-widget"],
   "entryPoints": { "barWidget": "BarWidget.qml" },
   "barWidget": {
     "displayName": "Taskbar",
-    "description": "Pinned and running apps in the bar, like the dock",
+    "description": "The open apps in the bar, like the dock",
     "category": "Compositor",
     "allowMultiple": false,
     "defaultSection": "left"
