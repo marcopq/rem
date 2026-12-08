@@ -88,9 +88,42 @@ BarWidget {
     return area
   }
 
-  readonly property var items: {
-    // Read so a new or removed desktop entry rebuilds the list.
-    var appsRevision = DesktopEntries.applications.values.length
+  // The apps on this bar (Model.buildItems), filled by rebuild(). Not a
+  // binding of its own: one Hyprland.refreshToplevels() changes every
+  // toplevel's lastIpcObject (focusHistoryID) one after another, which would
+  // run the whole build again for each window.
+  property var items: []
+
+  // Reads every input of rebuild() and asks for one rebuild once the current
+  // burst of changes is over (Qt.callLater runs a function once however often
+  // it is asked before it runs).
+  readonly property int inputs: {
+    var values = DesktopEntries.applications.values
+    var terminal = root.terminalEntries
+    var webApps = root.webAppEntries
+    var focused = Hyprland.focusedMonitor
+    var name = root.monitorName
+    var toplevels = Hyprland.toplevels.values
+    for (var i = 0; i < toplevels.length; i++) {
+      var wayland = toplevels[i].wayland
+      if (wayland) { wayland.appId; wayland.parent }
+      var workspace = toplevels[i].workspace
+      if (workspace) { workspace.id; workspace.name; workspace.monitor }
+      toplevels[i].monitor
+      toplevels[i].address
+      toplevels[i].lastIpcObject
+    }
+    var monitors = Hyprland.monitors.values
+    for (var j = 0; j < monitors.length; j++) {
+      var m = monitors[j]
+      m.name; m.x; m.y; m.width; m.height; m.scale; m.lastIpcObject; m.activeWorkspace
+      if (m.activeWorkspace) m.activeWorkspace.id
+    }
+    Qt.callLater(root.rebuild)
+    return toplevels.length
+  }
+
+  function rebuild() {
     var focusedMonitor = Hyprland.focusedMonitor
 
     var windows = []
@@ -127,7 +160,7 @@ BarWidget {
       window.onScreen = !minimized && !!monitor && Model.isOnScreen(window, root.screenOf(monitor))
       windows.push(window)
     }
-    return Model.buildItems(windows, root.monitorName)
+    root.items = Model.buildItems(windows, root.monitorName)
   }
 
   // Window positions (lastIpcObject.at) are only read again when asked for.
