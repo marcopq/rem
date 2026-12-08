@@ -20,6 +20,7 @@ done
 up || { echo "rem-shell-apply: Omarchy's shell is not running; nothing applied" >&2 && exit $wait; }
 
 mkdir -p "$state"
+exec 3>/dev/null
 status=0
 for action in "$@"; do
   [ -e "$state/$action" ] && continue
@@ -30,9 +31,12 @@ for action in "$@"; do
     dock-visibility:*) cmd=(omarchy-dock visibility "$arg") ;;
     *) echo "rem-shell-apply: unknown action $action" >&2 && status=1 && continue ;;
   esac
-  # A plugin linked a moment ago may not be discovered yet: rescan and try again.
+  # A plugin linked a moment ago may not be discovered yet: rescan and try again. Only the last
+  # try's errors are shown.
   for try in 1 2 3 4 5; do
-    if "${cmd[@]}" >/dev/null; then touch "$state/$action" && break; fi
+    err=3
+    [ "$try" = 5 ] && err=2
+    if "${cmd[@]}" >/dev/null 2>&"$err"; then touch "$state/$action" && break; fi
     [ "$try" = 5 ] && echo "rem-shell-apply: '${cmd[*]}' failed" >&2 && status=1 && break
     omarchy-shell -q shell rescanPlugins && sleep 1
   done
