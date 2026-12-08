@@ -21,8 +21,8 @@
 {
   config,
   pkgs,
-  inputs,
   hostName, # from flake.nix
+  ownPkgs, # from home/default.nix
   agentT3code, # from home/agents.nix
   antigravitySettingsFile, # from home/agents.nix
   antigravityHooks, # from home/agents.nix
@@ -33,7 +33,7 @@ let
   serverPort = 3775; # inside, behind the socket on 3774
   applyUnitPath = "/org/freedesktop/systemd1/unit/nixos_2dapply_2eservice";
   # The user's commands; rem-build runs on the host and in the sandbox.
-  rem-cli = (import ../pkgs { inherit pkgs inputs hostName; }).rem-cli;
+  rem-cli = ownPkgs.rem-cli;
   hostRepoInside = rem-cli.hostRepoInside; # the user's repo, read-only, inside the sandbox
   agentRepoInBuild = "/run/agent-repo"; # the agent's clone, read-only, inside the build sandbox
 
@@ -694,7 +694,7 @@ in
 {
   home.packages = [
     agentSandbox
-    rem-cli # also in home/default.nix; listed so this module stands alone
+    rem-cli # also in home/base.nix; listed so this module stands alone
     pkgs.zed-editor
   ];
 

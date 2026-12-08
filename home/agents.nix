@@ -6,15 +6,13 @@
   lib,
   pkgs,
   inputs,
-  hostName,
+  ownPkgs,
   ...
 }:
 
 let
   # Omarchy's skill for writing shell plugins (pkgs/rem-shell), from its light source.
-  makePluginSkill = "${
-    (import ../pkgs { inherit pkgs inputs hostName; }).omarchySrc
-  }/default/agents/skills/omarchy-make-plugin";
+  makePluginSkill = "${ownPkgs.omarchySrc}/default/agents/skills/omarchy-make-plugin";
 
   agents = inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system};
 

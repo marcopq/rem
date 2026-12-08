@@ -5,18 +5,12 @@
 # Agents run as marco with full access to the session (screenshots, D-Bus, GPU, journal).
 # The guardrails catch mistakes and keep root a human decision; they are not a sandbox.
 {
-  config,
-  inputs,
   lib,
-  pkgs,
+  ownPkgs,
   ...
 }:
 
 let
-  ownPkgs = import ../pkgs {
-    inherit pkgs inputs;
-    inherit (config.networking) hostName;
-  };
   agentGuard = ownPkgs.agent-guard;
 
   # System-wide Claude Code policy: highest precedence, cannot be overridden by user or

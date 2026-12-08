@@ -10,14 +10,11 @@
   config,
   lib,
   pkgs,
-  inputs,
-  hostName,
+  ownPkgs,
   ...
 }:
 
 let
-  # Only the light theme derivation (no Qt, Hyprland or Quickshell evaluated in home/).
-  ownPkgs = import ../pkgs { inherit pkgs inputs hostName; };
   theme = "${ownPkgs.omarchy-theme}/${ownPkgs.omarchy-theme.themePath}";
 
   # Defaults for the seeded files: target (under ~/.config) -> source.

@@ -9,7 +9,8 @@
   policy. Packages go there too, except those the user wants to update often without a password.
 - `home/` (standalone Home Manager) is for the user's own settings (anything under `~/.config`,
   dotfiles) and those frequently updated apps. Never put Qt apps there: they must match the
-  system's Qt. Each host picks its parts in `hosts/<host>/home.nix`.
+  system's Qt. `home/default.nix` and `os/default.nix` hold what every host
+  shares; `hosts/<host>/` holds only what differs.
 - Apply `home/` changes with `nh home switch` (no password) and `os/` changes with
   `nh os switch`. A flake update needs both, `nh os switch` first. Run these yourself; never ask
   the user to run them.

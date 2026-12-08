@@ -9,14 +9,11 @@
   config,
   lib,
   pkgs,
-  inputs,
-  hostName,
+  ownPkgs,
   ...
 }:
 
 let
-  # Only light derivations (no Qt, Hyprland or Quickshell evaluated in home/).
-  ownPkgs = import ../pkgs { inherit pkgs inputs hostName; };
   jq = lib.getExe pkgs.jq;
 
   # The plugins linked into ~/.config/omarchy/plugins. An external one is

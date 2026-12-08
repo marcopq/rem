@@ -4,7 +4,8 @@ Rules for this folder, which holds every package the flake builds itself.
 
 - Every package is a folder `pkgs/<name>/default.nix`, listed in `pkgs/default.nix`.
 - `os/` and `home/` never define packages or command code; they only install and configure what
-  `pkgs/` builds (`import ../pkgs { inherit pkgs inputs hostName; }`).
+  `pkgs/` builds, through the `ownPkgs` module argument (defined once in `os/default.nix` and
+  `home/default.nix`).
 - The user's commands live in `pkgs/rem-cli/rem-<name>.sh`: plain bash that starts with two header
   lines, `# rem-<name>: <what it does, one line>.` and `# Usage: rem-<name> <args>`. Each one is
   registered with one entry (name + dependencies) in `pkgs/rem-cli/default.nix`; values that come

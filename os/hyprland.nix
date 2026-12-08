@@ -4,18 +4,13 @@
 # cursor themes, gnome-keyring, PAM for the lock screen, portals, fonts and the services the
 # shell reads, and Omarchy's login screen on greetd. The user side is home/hyprland.nix.
 {
-  config,
   lib,
   pkgs,
-  inputs,
+  ownPkgs,
   ...
 }:
 
 let
-  ownPkgs = import ../pkgs {
-    inherit pkgs inputs;
-    inherit (config.networking) hostName;
-  };
   # Login screen palette (Navy). Kept independent from pkgs/omarchy-theme so session theme
   # and wallpaper edits apply via `nh home switch` without touching /run/current-system.
   greeterColors = pkgs.writeText "omarchy-login-colors" ''
