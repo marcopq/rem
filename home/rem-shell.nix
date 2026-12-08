@@ -1,6 +1,6 @@
-# rem's side of Omarchy's shell (Quickshell): the layout in ~/.config/omarchy/shell.json, the shell
-# plugins from pkgs/rem-plugins and the settings applied to them, and Omarchy's menu. Imported by
-# home/rem-desktop.nix.
+# rem's side of Omarchy's shell (Quickshell): the layout in ~/.config/omarchy/shell.json, the text
+# size in ~/.config/omarchy/shell.toml, the shell plugins from pkgs/rem-plugins and the settings
+# applied to them, and Omarchy's menu. Imported by home/rem-desktop.nix.
 #
 # shell.json is the shell's own file (the bar, Setup, `omarchy plugin` and `omarchy dock` rewrite
 # it), so it is only seeded when missing. Plugin and dock settings are applied through Omarchy's
@@ -100,6 +100,14 @@ let
   apply = "${ownPkgs.rem-cli}/bin/rem-shell-apply";
 
   shellSeedFile = pkgs.writeText "shell.json" (builtins.toJSON shellConfig);
+
+  # The user's override over the theme's shell.toml, watched live. `omarchy display text size`
+  # rewrites only its `[font] base-size`, keeping the rest. `body` is the shell's normal text, also
+  # the bar's clock, workspace numbers and rem.taskbar's app name (upstream 12, from base-size).
+  shellTomlSeedFile = pkgs.writeText "shell.toml" ''
+    [font]
+    body = 14
+  '';
   markerDir = "${config.xdg.stateHome}/rem/applied";
 
   pluginDir = "${config.xdg.configHome}/omarchy/plugins";
@@ -119,6 +127,13 @@ in
       target = "${config.xdg.configHome}/omarchy/shell.json";
       source = shellSeedFile;
       onSeed = "run rm -rf ${lib.escapeShellArg markerDir}";
+    }
+  );
+
+  home.activation.remShellToml = lib.hm.dag.entryAfter [ "linkGeneration" ] (
+    remLib.seedFile {
+      target = "${config.xdg.configHome}/omarchy/shell.toml";
+      source = shellTomlSeedFile;
     }
   );
 
