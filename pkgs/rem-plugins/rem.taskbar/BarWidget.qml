@@ -84,10 +84,38 @@ BarWidget {
     }
     return Model.buildItems(windows)
   }
+  readonly property var itemsByKey: {
+    var map = {}
+    for (var i = 0; i < root.items.length; i++) map[root.items[i].key] = root.items[i]
+    return map
+  }
 
-  function iconFor(item) {
-    var entry = DesktopEntries.byId(item.key)
-    var candidates = Model.iconCandidates(entry ? entry.icon : "", item.key)
+  // One row per app, kept in step with items in place, so a button lives as
+  // long as its app: focus changes and new windows of an open app never
+  // rebuild it, and a reordered one slides to its new place. As Omarchy's
+  // dock does (shell/plugins/dock/Dock.qml, syncItemModel; MIT).
+  ListModel { id: itemModel }
+
+  onItemsChanged: syncItemModel()
+  Component.onCompleted: syncItemModel()
+
+  function syncItemModel() {
+    var keys = root.items.map(function(item) { return item.key })
+    for (var i = 0; i < keys.length; i++) {
+      if (i < itemModel.count && itemModel.get(i).key === keys[i]) continue
+      var found = -1
+      for (var j = i + 1; j < itemModel.count; j++) {
+        if (itemModel.get(j).key === keys[i]) { found = j; break }
+      }
+      if (found >= 0) itemModel.move(found, i, 1)
+      else itemModel.insert(i, { key: keys[i] })
+    }
+    if (itemModel.count > keys.length) itemModel.remove(keys.length, itemModel.count - keys.length)
+  }
+
+  function iconFor(key) {
+    var entry = DesktopEntries.byId(key)
+    var candidates = Model.iconCandidates(entry ? entry.icon : "", key)
     for (var i = 0; i < candidates.length; i++) {
       var themed = Quickshell.iconPath(candidates[i], true)
       if (themed.length > 0) return themed
@@ -95,9 +123,9 @@ BarWidget {
     return Quickshell.iconPath("application-x-executable", true)
   }
 
-  function nameFor(item) {
-    var entry = DesktopEntries.byId(item.key)
-    return entry && entry.name ? entry.name : item.key
+  function nameFor(key) {
+    var entry = DesktopEntries.byId(key)
+    return entry && entry.name ? entry.name : key
   }
 
   function launch(item) {
@@ -138,10 +166,27 @@ BarWidget {
     Hyprland.dispatch("hl.dsp.window.alter_zorder({ mode = \"top\", " + target + " })")
   }
 
+  // One positioner for both bar orientations: a single row across a
+  // horizontal bar, a single column down a vertical one. Anchored at the start
+  // so the apps button holds still while apps come and go. Positioners have no
+  // remove transition: a closed app's button goes at once and the rest slide.
   Grid {
     id: row
-    anchors.centerIn: parent
-    columns: root.vertical ? 1 : root.items.length + 1
+    anchors.left: root.vertical ? undefined : parent.left
+    anchors.verticalCenter: root.vertical ? undefined : parent.verticalCenter
+    anchors.top: root.vertical ? parent.top : undefined
+    anchors.horizontalCenter: root.vertical ? parent.horizontalCenter : undefined
+    rows: root.vertical ? -1 : 1
+    columns: root.vertical ? 1 : -1
+    flow: root.vertical ? Grid.TopToBottom : Grid.LeftToRight
+
+    move: Transition {
+      NumberAnimation { properties: "x,y"; duration: Style.duration(180); easing.type: Easing.OutCubic }
+    }
+    add: Transition {
+      NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Style.duration(180); easing.type: Easing.OutCubic }
+      NumberAnimation { property: "scale"; from: 0.95; to: 1; duration: Style.duration(180); easing.type: Easing.OutCubic }
+    }
 
     // Opens Omarchy's app grid, as the dock's first slot does.
     WidgetButton {
@@ -182,31 +227,36 @@ BarWidget {
     }
 
     Repeater {
-      model: root.items
+      model: itemModel
 
       // WidgetButton gives the bar's hover, tooltip and press feedback, and
       // registers the slot with the bar, which forwards the clicks it takes.
       delegate: WidgetButton {
         id: button
-        required property var modelData
+        required property string key
+        // Null for a moment while its row is being removed.
+        readonly property var modelData: root.itemsByKey[key] || null
+        readonly property int windowCount: modelData ? modelData.windows.length : 0
 
         bar: root.bar
         hasVisualContent: true
         labelVisible: false
         fixedWidth: root.slotSize
         fixedHeight: root.slotSize
-        tooltipText: modelData.windows.length > 1
-          ? strings.tn("tooltip.windows", modelData.windows.length).arg(root.nameFor(modelData)).arg(Commons.I18n.formatNumber(modelData.windows.length))
-          : root.nameFor(modelData)
+        tooltipText: !modelData ? ""
+          : windowCount > 1
+          ? strings.tn("tooltip.windows", windowCount).arg(root.nameFor(key)).arg(Commons.I18n.formatNumber(windowCount))
+          : root.nameFor(key)
         onPressed: function(mouseButton) {
-          if (mouseButton === Qt.MiddleButton) root.launch(modelData)
-          else if (mouseButton === Qt.LeftButton) root.activate(modelData)
+          if (!button.modelData) return
+          if (mouseButton === Qt.MiddleButton) root.launch(button.modelData)
+          else if (mouseButton === Qt.LeftButton) root.activate(button.modelData)
         }
 
         IconImage {
           anchors.centerIn: parent
           implicitSize: root.iconSize
-          source: root.iconFor(button.modelData)
+          source: root.iconFor(button.key)
           asynchronous: true
           scale: button.pressScale
         }
