@@ -222,8 +222,10 @@ BarWidget {
 
   // One positioner for both bar orientations: a single row across a
   // horizontal bar, a single column down a vertical one. Anchored at the start
-  // so the apps button holds still while apps come and go. Positioners have no
-  // remove transition: a closed app's button goes at once and the rest slide.
+  // so the apps button holds still while apps come and go. A new or closed
+  // app's button appears or goes at once and the rest slide, as on the dock.
+  // No fade-in on add: a move that interrupts an add transition leaves the
+  // button at whatever opacity it had reached (Qt's positioner transitions).
   Grid {
     id: row
     anchors.left: root.vertical ? undefined : parent.left
@@ -236,10 +238,6 @@ BarWidget {
 
     move: Transition {
       NumberAnimation { properties: "x,y"; duration: Style.duration(180); easing.type: Easing.OutCubic }
-    }
-    add: Transition {
-      NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Style.duration(180); easing.type: Easing.OutCubic }
-      NumberAnimation { property: "scale"; from: 0.95; to: 1; duration: Style.duration(180); easing.type: Easing.OutCubic }
     }
 
     // Opens Omarchy's app grid, as the dock's first slot does.
