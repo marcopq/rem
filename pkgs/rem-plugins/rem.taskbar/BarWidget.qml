@@ -425,6 +425,9 @@ BarWidget {
                 id: nameText
                 textFormat: Text.PlainText
                 anchors.verticalCenter: parent.verticalCenter
+                // Center the figure height, not the line box (which keeps room
+                // for descenders), as WidgetButton does for the clock's label.
+                anchors.verticalCenterOffset: (nameMetrics.descent - nameMetrics.ascent + nameMetrics.tightBoundingRect("0").height) / 2
                 width: Math.min(root.maxLabelWidth, implicitWidth)
                 text: button.appName
                 elide: Text.ElideRight
@@ -432,6 +435,11 @@ BarWidget {
                 font.family: root.bar ? root.bar.fontFamily : Style.font.family
                 font.pixelSize: Style.font.body
                 scale: button.pressScale
+
+                FontMetrics {
+                  id: nameMetrics
+                  font: nameText.font
+                }
               }
             }
           }
