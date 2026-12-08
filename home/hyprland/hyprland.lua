@@ -88,6 +88,8 @@ local function move_column(direction)
   else
     hl.dispatch(hl.dsp.window.swap({ direction = direction }))
   end
+  -- Hyprland sends no event for a move within a workspace; rem's taskbar reorders on request.
+  hl.exec_cmd("omarchy-shell -q rem.taskbar refresh")
 end
 o.rebind("SUPER + SHIFT + LEFT", "Move column to the left", function()
   move_column("l")

@@ -2,7 +2,8 @@
 # validate` does, plus that it never calls pacman or yay (neither exists here), and gives a
 # derivation with `$out/plugin` (a link to the source) and the manifest's id as its `id`
 # attribute, read at eval time. home/rem-shell.nix links each one into
-# ~/.config/omarchy/plugins/<id>.
+# ~/.config/omarchy/plugins/<id>. A plugin with tests/<id>.test.js has it run with node, the
+# plugin's folder in PLUGIN.
 #
 # Only Omarchy's light source is used, so home/ never evaluates Qt, Quickshell or Hyprland.
 # An external plugin is a flake input with `flake = false`, passed as `plugin inputs.<name>`.
@@ -16,6 +17,7 @@
   gnugrep,
   gnused,
   jq,
+  nodejs-slim,
 }:
 
 let
@@ -23,6 +25,7 @@ let
     src:
     let
       id = (lib.importJSON "${src}/manifest.json").id;
+      tests = ./tests + "/${id}.test.js";
     in
     runCommand "rem-plugin-${id}"
       {
@@ -35,7 +38,8 @@ let
           gnugrep
           gnused
           jq
-        ];
+        ]
+        ++ lib.optional (builtins.pathExists tests) nodejs-slim;
       }
       ''
         export OMARCHY_PATH=${omarchySrc}
@@ -53,6 +57,9 @@ let
           exit 1
         fi
 
+        ${lib.optionalString (builtins.pathExists tests) ''
+          PLUGIN="$src" node ${tests}
+        ''}
         mkdir -p $out
         ln -s "$src" $out/plugin
       '';

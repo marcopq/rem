@@ -70,14 +70,38 @@ function iconCandidates(entryIcon, key) {
   return names
 }
 
-// Running apps in the order their first window appeared. Each window is
-// { key, hasEntry, workspaceId, minimized, ... }.
-function buildItems(windows) {
+// The order windows are shown in, as they sit on the screen: by workspace,
+// then left to right and top to bottom, with minimized windows after all the
+// others; the address settles a tie. Windows are
+// { workspaceId, minimized, x, y, address }.
+function compareWindows(a, b) {
+  var am = a.minimized === true ? 1 : 0
+  var bm = b.minimized === true ? 1 : 0
+  if (am !== bm) return am - bm
+  if (a.workspaceId !== b.workspaceId) return a.workspaceId - b.workspaceId
+  var ax = Number(a.x) || 0, bx = Number(b.x) || 0
+  if (ax !== bx) return ax - bx
+  var ay = Number(a.y) || 0, by = Number(b.y) || 0
+  if (ay !== by) return ay - by
+  var aa = String(a.address || ""), ba = String(b.address || "")
+  return aa < ba ? -1 : aa > ba ? 1 : 0
+}
+
+// The open apps on one monitor ("" for every monitor), one item per app with
+// its windows in screen order. An app takes the place of its main window, the
+// first of its windows in that order. Each window is
+// { key, hasEntry, monitorName, workspaceId, minimized, x, y, address, ... }.
+function buildItems(windows, monitorName) {
+  var monitor = String(monitorName || "")
+  var shown = (windows || []).filter(function(window) {
+    return isTaskWindow(window) && (!monitor || window.monitorName === monitor)
+  })
+  shown.sort(compareWindows)
+
   var items = []
   var byKey = {}
-  for (var i = 0; i < (windows || []).length; i++) {
-    var window = windows[i]
-    if (!isTaskWindow(window)) continue
+  for (var i = 0; i < shown.length; i++) {
+    var window = shown[i]
     if (!byKey[window.key]) {
       byKey[window.key] = { key: window.key, windows: [] }
       items.push(byKey[window.key])
@@ -115,4 +139,20 @@ function windowAddress(value) {
   var address = String(value || "").trim()
   if (address && address.indexOf("0x") !== 0) address = "0x" + address
   return /^0x[0-9a-f]+$/i.test(address) ? address : ""
+}
+
+// For the tests run with node at build time (pkgs/rem-plugins/tests); QML
+// has no `module`.
+if (typeof module !== "undefined") {
+  module.exports = {
+    isTaskWindow: isTaskWindow,
+    isMinimizedWorkspace: isMinimizedWorkspace,
+    claimingEntryId: claimingEntryId,
+    webAppEntryId: webAppEntryId,
+    iconCandidates: iconCandidates,
+    compareWindows: compareWindows,
+    buildItems: buildItems,
+    pickWindow: pickWindow,
+    windowAddress: windowAddress
+  }
 }

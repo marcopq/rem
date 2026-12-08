@@ -60,9 +60,20 @@ BarWidget {
     return id ? DesktopEntries.byId(id) : null
   }
 
+  // This bar's monitor, as omarchy.workspaces finds it; the look preview,
+  // with no window, shows every monitor's apps.
+  readonly property var monitor: {
+    var window = root.QsWindow.window
+    var screen = window ? window.screen : null
+    return screen ? Hyprland.monitorFor(screen) : null
+  }
+  readonly property string monitorName: root.monitor ? root.monitor.name : ""
+
   readonly property var items: {
     // Read so a new or removed desktop entry rebuilds the list.
     var appsRevision = DesktopEntries.applications.values.length
+    var focusedMonitor = Hyprland.focusedMonitor
+
     var windows = []
     var toplevels = Hyprland.toplevels.values
     for (var i = 0; i < toplevels.length; i++) {
@@ -73,17 +84,54 @@ BarWidget {
       // A dialog belongs to its parent's window.
       if (toplevel.parent && !minimized) continue
       var entry = root.entryForAppId(toplevel.appId)
+      // A window is on its workspace's monitor; a minimized one, on the
+      // monitor Hyprland last had it on, else the focused one.
+      var monitor = !minimized && workspace && workspace.monitor ? workspace.monitor
+        : toplevels[i].monitor || focusedMonitor
+      var at = (toplevels[i].lastIpcObject || {}).at || []
       windows.push({
         key: entry ? entry.id : toplevel.appId,
         hasEntry: !!entry && !entry.noDisplay,
+        monitorName: monitor ? monitor.name : "",
         workspaceId: workspace ? workspace.id : -1,
         minimized: minimized,
+        x: at[0] || 0,
+        y: at[1] || 0,
         address: toplevels[i].address,
         toplevel: toplevel
       })
     }
-    return Model.buildItems(windows)
+    return Model.buildItems(windows, root.monitorName)
   }
+
+  // Window positions (lastIpcObject.at) are only read again when asked for.
+  // Hyprland reports windows opening, closing, moving between workspaces,
+  // floating and focus; a column moved within its workspace (layoutmsg
+  // swapcol) sends no event at all, so rem's Super+Shift+Left/Right binding
+  // calls `omarchy-shell -q rem.taskbar refresh` (home/hyprland/hyprland.lua).
+  // A window dragged with the mouse inside its workspace is reordered on the
+  // next of these events.
+  readonly property var refreshEvents: ["openwindow", "closewindow", "movewindowv2", "changefloatingmode", "activewindowv2"]
+
+  Timer {
+    id: refreshTimer
+    interval: 50
+    onTriggered: Hyprland.refreshToplevels()
+  }
+
+  Connections {
+    target: Hyprland
+    function onRawEvent(event) {
+      if (event && root.refreshEvents.indexOf(String(event.name)) >= 0) refreshTimer.restart()
+    }
+  }
+
+  // refreshToplevels updates every bar at once, so one call does.
+  ShellIpc {
+    target: "rem.taskbar"
+    function refresh(): void { Hyprland.refreshToplevels() }
+  }
+
   readonly property var itemsByKey: {
     var map = {}
     for (var i = 0; i < root.items.length; i++) map[root.items[i].key] = root.items[i]
