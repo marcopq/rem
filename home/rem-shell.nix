@@ -146,33 +146,34 @@ in
   # there (a plugin being developed, or one from `omarchy plugin add`) is the user's, and links
   # of plugins no longer declared are removed.
   home.activation.remShellPlugins = lib.hm.dag.entryAfter [ "remShellConfig" ] ''
-    pluginDir=${lib.escapeShellArg pluginDir}
-    managedList=${lib.escapeShellArg managedList}
-    declared=""
+    # Activation is one bash script: every variable here is prefixed to keep it apart.
+    remShellPlugins_pluginDir=${lib.escapeShellArg pluginDir}
+    remShellPlugins_managedList=${lib.escapeShellArg managedList}
+    remShellPlugins_declared=""
     # Set when a plugin the shell may be running now points at another version.
     remShellPluginsReplaced=""
-    [ -d "$pluginDir" ] || run mkdir -p "$pluginDir"
+    [ -d "$remShellPlugins_pluginDir" ] || run mkdir -p "$remShellPlugins_pluginDir"
     ${lib.concatMapStrings (drv: ''
-      id=${lib.escapeShellArg drv.id}
-      target=$(readlink -f ${drv}/plugin)
-      declared+="$id"$'\n'
-      if [ -e "$pluginDir/$id" ] && [ ! -L "$pluginDir/$id" ]; then
-        echo "remShellPlugins: $pluginDir/$id is not a link, left as is"
-      elif [ "$(readlink "$pluginDir/$id" 2>/dev/null || true)" != "$target" ]; then
-        [ -L "$pluginDir/$id" ] && remShellPluginsReplaced=1
-        run ln -sfn "$target" "$pluginDir/$id"
+      remShellPlugins_id=${lib.escapeShellArg drv.id}
+      remShellPlugins_target=$(readlink -f ${drv}/plugin)
+      remShellPlugins_declared+="$remShellPlugins_id"$'\n'
+      if [ -e "$remShellPlugins_pluginDir/$remShellPlugins_id" ] && [ ! -L "$remShellPlugins_pluginDir/$remShellPlugins_id" ]; then
+        echo "remShellPlugins: $remShellPlugins_pluginDir/$remShellPlugins_id is not a link, left as is"
+      elif [ "$(readlink "$remShellPlugins_pluginDir/$remShellPlugins_id" 2>/dev/null || true)" != "$remShellPlugins_target" ]; then
+        [ -L "$remShellPlugins_pluginDir/$remShellPlugins_id" ] && remShellPluginsReplaced=1
+        run ln -sfn "$remShellPlugins_target" "$remShellPlugins_pluginDir/$remShellPlugins_id"
       fi
     '') plugins}
-    if [ -f "$managedList" ]; then
-      while IFS= read -r old; do
-        [ -n "$old" ] || continue
-        if ! grep -qxF -- "$old" <<<"$declared" && [ -L "$pluginDir/$old" ]; then
-          run rm -f "$pluginDir/$old"
+    if [ -f "$remShellPlugins_managedList" ]; then
+      while IFS= read -r remShellPlugins_old; do
+        [ -n "$remShellPlugins_old" ] || continue
+        if ! grep -qxF -- "$remShellPlugins_old" <<<"$remShellPlugins_declared" && [ -L "$remShellPlugins_pluginDir/$remShellPlugins_old" ]; then
+          run rm -f "$remShellPlugins_pluginDir/$remShellPlugins_old"
         fi
-      done <"$managedList"
+      done <"$remShellPlugins_managedList"
     fi
-    if [ -z "''${DRY_RUN:-}" ] && ! printf '%s' "$declared" | cmp -s - "$managedList"; then
-      printf '%s' "$declared" >"$managedList"
+    if [ -z "''${DRY_RUN:-}" ] && ! printf '%s' "$remShellPlugins_declared" | cmp -s - "$remShellPlugins_managedList"; then
+      printf '%s' "$remShellPlugins_declared" >"$remShellPlugins_managedList"
     fi
   '';
 
