@@ -10,7 +10,8 @@ agents (T3 Code with Claude Code and Antigravity) on the host and in a sandbox.
 
 ```text
 flake.nix                 mkHost / mkHome: output = hostname (marco@hostname for Home Manager)
-os/                       shared system modules (each host picks which ones it imports)
+os/                       system modules
+  default.nix               what every host shares (imports the modules all hosts use)
   base.nix                  boot, locale, nix, audio, user marco, git + gh
   cachyos.nix               CachyOS kernel + lantian binary cache + ananicy-cpp
   hyprland.nix              Hyprland + Omarchy's shell, login screen and apps
@@ -20,18 +21,25 @@ os/                       shared system modules (each host picks which ones it i
   agents.nix                guardrails for coding agents (pkexec, Claude policy, guard hook)
   keyd.nix                  key remapping (Caps Lock = Esc/Super, ç = /) (desktop)
 home/                     Home Manager for marco: own settings + apps updated without a password
-  default.nix               every host
-  hyprland.nix, hyprland/   Hyprland config on top of Omarchy's, theme, files the desktop reads
+  default.nix               what every host shares (imports the modules all hosts use)
+  lib.nix                   activation helpers (seedFile, …) for the other modules
+  base.nix                  user, browser, default apps, fish
+  rem-desktop.nix           the desktop: imports the three below, plus foot and Omarchy's apps
+  hyprland.nix, hyprland/   Hyprland config on top of Omarchy's, files the desktop reads
+  rem-shell.nix, rem-shell/ Omarchy's shell: layout, plugins and their settings, menu
+  rem-theme.nix             theme (Navy), Qt and GTK settings
   gaming.nix                MangoHud settings
   agents.nix                T3 Code + Claude Code + Antigravity (desktop)
   agent-sandbox.nix         sandboxed T3 environment + nixos-apply (desktop)
-pkgs/                     the flake's own packages (Omarchy, Folio, Omasnap) and rem-* commands
-hosts/
+pkgs/                     the flake's own packages (Omarchy, Folio, Omasnap)
+  rem-cli/                  the user's rem-* commands
+  rem-plugins/              rem's shell plugins (rem.*) and their tests
+hosts/                    per host, only what differs from os/default.nix and home/default.nix
   nixos-vm/                 test VM (passwordless sudo, initial password, the VM's key)
   desktop/                  PC: i5-13400F + RTX 4060
     disko.nix                 partitioning (DESTRUCTIVE when installing)
     hardware-configuration.nix
-    home.nix                  which home/ parts the host uses (nixos-vm has one too)
+    home.nix                  what its Home Manager adds to home/ (nixos-vm has one too)
 scripts/vm/               tools for the test VM (not used on the PC)
 ```
 
