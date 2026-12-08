@@ -1,3 +1,4 @@
+# The flake: every host's NixOS and Home Manager configs, the formatter and the checks.
 {
   description = "NixOS configuration (Hyprland + Omarchy's shell + standalone Home Manager)";
 
@@ -80,6 +81,12 @@
             ./hosts/${hostName}/home.nix
           ];
         };
+
+      # The flake's own packages, for the checks below (no host-specific package is used there).
+      ownPkgs = import ./pkgs {
+        inherit pkgs inputs;
+        hostName = "check";
+      };
     in
     {
       nixosConfigurations = nixpkgs.lib.genAttrs hosts mkHost;
@@ -92,12 +99,24 @@
       formatter.x86_64-linux = pkgs.nixfmt-tree;
 
       # `nix flake check` fails if any .nix file is not formatted (besides evaluating every host).
-      checks.x86_64-linux.formatting =
-        pkgs.runCommand "check-formatting" { nativeBuildInputs = [ pkgs.nixfmt-tree ]; }
-          ''
-            cp -r ${self} src && chmod -R u+w src && cd src
-            treefmt --ci --no-cache
-            touch $out
-          '';
+      checks.x86_64-linux = {
+        formatting = pkgs.runCommand "check-formatting" { nativeBuildInputs = [ pkgs.nixfmt-tree ]; } ''
+          cp -r ${self} src && chmod -R u+w src && cd src
+          treefmt --ci --no-cache
+          touch $out
+        '';
+
+        # `nix flake check` evaluates every NixOS host but not homeConfigurations: evaluate (not
+        # build) each one's activation package, so a broken home/ fails here too.
+        home-eval = pkgs.writeText "home-eval" (
+          nixpkgs.lib.concatMapAttrsStringSep "\n" (
+            name: home: "${name} ${builtins.unsafeDiscardStringContext home.activationPackage.drvPath}"
+          ) self.homeConfigurations
+        );
+      }
+      # Each of rem's shell plugins, validated (pkgs/rem-plugins).
+      // nixpkgs.lib.mapAttrs' (
+        id: drv: nixpkgs.lib.nameValuePair "rem-plugin-${id}" drv
+      ) ownPkgs.rem-plugins.plugins;
     };
 }
