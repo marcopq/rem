@@ -7,7 +7,8 @@
 # own commands by rem-shell-apply, once each (a marker per action in ~/.local/state/rem/applied),
 # so what the user changes afterwards sticks. It runs at login (Omarchy's post-boot hook) and,
 # best-effort, on switch. The shell reloads on every write to shell.json and on any event in
-# ~/.config/omarchy/plugins, so both are only touched when something actually changes.
+# ~/.config/omarchy/plugins, so both are only touched when something actually changes; a new
+# version of a plugin restarts the shell (remShellRestart).
 {
   config,
   lib,
@@ -113,6 +114,9 @@ let
   pluginDir = "${config.xdg.configHome}/omarchy/plugins";
   # Outside pluginDir, which the shell watches.
   managedList = "${config.xdg.configHome}/omarchy/.rem-shell-managed";
+  # Qt's cache of compiled QML, keyed by file path and checked by modification time. Every file
+  # in the store has the same time, so a new version of a plugin at the same path looks unchanged.
+  qmlCache = "${config.xdg.cacheHome}/quickshell/qmlcache";
 in
 {
   # Omarchy's menu extension (loaded live over pkgs/omarchy's empty base menu).
@@ -145,6 +149,8 @@ in
     pluginDir=${lib.escapeShellArg pluginDir}
     managedList=${lib.escapeShellArg managedList}
     declared=""
+    # Set when a plugin the shell may be running now points at another version.
+    remShellPluginsReplaced=""
     [ -d "$pluginDir" ] || run mkdir -p "$pluginDir"
     ${lib.concatMapStrings (drv: ''
       id=${lib.escapeShellArg drv.id}
@@ -153,6 +159,7 @@ in
       if [ -e "$pluginDir/$id" ] && [ ! -L "$pluginDir/$id" ]; then
         echo "remShellPlugins: $pluginDir/$id is not a link, left as is"
       elif [ "$(readlink "$pluginDir/$id" 2>/dev/null || true)" != "$target" ]; then
+        [ -L "$pluginDir/$id" ] && remShellPluginsReplaced=1
         run ln -sfn "$target" "$pluginDir/$id"
       fi
     '') plugins}
@@ -175,6 +182,18 @@ in
     if [ -z "''${DRY_RUN:-}" ]; then
       ${pkgs.coreutils}/bin/timeout 120 ${apply} ${lib.escapeShellArgs actions} ||
         echo "remShellApply: not every shell setting was applied; the next login tries again" >&2
+    fi
+  '';
+
+  # A replaced plugin needs a shell restart: its reload (on any change in pluginDir) would get the
+  # old code back from Qt's cache (see qmlCache). The cache is only a speed-up; Qt rebuilds it.
+  home.activation.remShellRestart = lib.hm.dag.entryAfter [ "remShellApply" ] ''
+    if [ -n "$remShellPluginsReplaced" ]; then
+      run rm -rf ${lib.escapeShellArg qmlCache}
+      if [ -z "''${DRY_RUN:-}" ] && /run/current-system/sw/bin/omarchy-shell shell ping >/dev/null 2>&1; then
+        echo "remShellRestart: a shell plugin changed; restarting Omarchy's shell"
+        /run/current-system/sw/bin/omarchy-restart-shell >/dev/null 2>&1 || true
+      fi
     fi
   '';
 
