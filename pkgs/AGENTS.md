@@ -12,7 +12,8 @@ Rules for this folder, which holds every package the flake builds itself.
   from Nix (like the host name) are passed there as `vars`, not written into the script. Menus,
   keybindings and agents call commands by their `rem-*` name.
 - Prefer Omarchy's existing scripts and shell pieces (e.g. `omarchy-notification-send`,
-  `omarchy-menu-select`) over writing our own; write a `rem-*` only when Omarchy has nothing.
+  `omarchy-menu-select`) over writing our own; write a `rem-*` only when Omarchy has nothing, or
+  when a new script is a better solution on Nix.
   Non-Arch Omarchy scripts are packaged automatically in `pkgs/omarchy/default.nix` via its
   exclusion filter, and upstream app recipes from `inputs.nixarchy` are wired in
   `pkgs/default.nix`. Never modify Omarchy's scripts to change their behaviour; write a `rem-*`
