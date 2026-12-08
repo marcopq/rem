@@ -9,7 +9,9 @@ import "TaskbarModel.js" as Model
 
 // A taskbar for the bar, modelled on Omarchy's dock: the dock's apps button,
 // then the open apps, one button per app. Left click focuses the app's window
-// (cycling through several); middle click opens a new one.
+// (cycling through several); middle click opens a new one. The focused app
+// shows its name beside its icon. Settings (inline in its shell.json entry):
+// `maxLabelWidth`, the widest that name gets.
 BarWidget {
   id: root
   moduleName: "rem.taskbar"
@@ -22,6 +24,9 @@ BarWidget {
   // A square slot across the bar, and an icon that fills most of it.
   readonly property int slotSize: root.barSize
   readonly property int iconSize: Math.round(root.barSize * 0.625)
+  // The focused app's name, cut short past this width (setting `maxLabelWidth`).
+  readonly property int maxLabelWidth: Number(root.setting("maxLabelWidth", Style.space(160)))
+  readonly property real labelPadding: Style.space(8)
   readonly property color foreground: root.bar ? root.bar.barForeground : Commons.Color.foreground
 
   // Entries that can claim a terminal app's or a web app's window.
@@ -285,28 +290,64 @@ BarWidget {
         // Null for a moment while its row is being removed.
         readonly property var modelData: root.itemsByKey[key] || null
         readonly property int windowCount: modelData ? modelData.windows.length : 0
+        readonly property bool focused: !!modelData && modelData.windows.some(function(window) { return window.toplevel.activated })
+        // Only the focused app names itself, and only across a horizontal bar.
+        readonly property bool named: focused && !root.vertical
+        readonly property string appName: root.nameFor(key)
 
         bar: root.bar
         hasVisualContent: true
         labelVisible: false
-        fixedWidth: root.slotSize
+        fixedWidth: root.slotSize + (named ? Math.min(root.maxLabelWidth, nameText.implicitWidth) + root.labelPadding : 0)
         fixedHeight: root.slotSize
+        // The focused app's name is on the bar already; its tooltip only adds
+        // what the bar can't show: the rest of a cut name, or its windows.
         tooltipText: !modelData ? ""
           : windowCount > 1
-          ? strings.tn("tooltip.windows", windowCount).arg(root.nameFor(key)).arg(Commons.I18n.formatNumber(windowCount))
-          : root.nameFor(key)
+          ? strings.tn("tooltip.windows", windowCount).arg(appName).arg(Commons.I18n.formatNumber(windowCount))
+          : named && !nameText.truncated ? ""
+          : appName
         onPressed: function(mouseButton) {
           if (!button.modelData) return
           if (mouseButton === Qt.MiddleButton) root.launch(button.modelData)
           else if (mouseButton === Qt.LeftButton) root.activate(button.modelData)
         }
 
+        // The name grows and shrinks rather than jumping, as Omarchy's
+        // active-window widget does (shell/plugins/bar/widgets/ActiveWindow.qml).
+        Behavior on fixedWidth {
+          NumberAnimation { duration: Style.duration(180); easing.type: Easing.OutCubic }
+        }
+
         IconImage {
-          anchors.centerIn: parent
+          x: (root.slotSize - width) / 2
+          anchors.verticalCenter: parent.verticalCenter
           implicitSize: root.iconSize
           source: root.iconFor(button.key)
           asynchronous: true
           scale: button.pressScale
+        }
+
+        // Cut by the button's edge while it grows or shrinks.
+        Item {
+          x: root.slotSize
+          width: Math.max(0, button.width - root.slotSize - root.labelPadding)
+          height: parent.height
+          clip: true
+          visible: width > 0
+
+          Text {
+            id: nameText
+            textFormat: Text.PlainText
+            anchors.verticalCenter: parent.verticalCenter
+            width: Math.min(root.maxLabelWidth, implicitWidth)
+            text: button.appName
+            elide: Text.ElideRight
+            color: root.foreground
+            font.family: root.bar ? root.bar.fontFamily : Style.font.family
+            font.pixelSize: Style.font.body
+            scale: button.pressScale
+          }
         }
       }
     }
