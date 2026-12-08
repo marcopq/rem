@@ -2,7 +2,7 @@
 # lock screen, idle, polkit agent, wallpaper) and Omarchy's apps, without KDE. System side:
 # compositor, the shell and the Qt apps (they have to match the system's Qt), GTK/Qt/icon/
 # cursor themes, gnome-keyring, PAM for the lock screen, portals, fonts and the services the
-# shell reads, and Omarchy's login screen on greetd. The user side is home/hyprland.nix.
+# shell reads, and Omarchy's login screen on greetd. The user side is home/rem-desktop.nix.
 {
   lib,
   pkgs,

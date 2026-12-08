@@ -49,9 +49,10 @@ nix flake check           # run before committing
 > Flakes inside a git repo **only see files tracked by git**. If you create a new file,
 > `git add` it before rebuilding (otherwise it fails with "path does not exist").
 
-- Files the desktop rewrites itself (the shell's layout, keyboard layout, …) are only seeded by
-  `home/hyprland.nix`: changes made in the desktop survive a rebuild. Delete one to get the default
-  back.
+- Files the desktop rewrites itself (the shell's layout, keyboard layout, foot's config, …) are
+  only seeded: changes made in the desktop survive a rebuild. Delete one to get the default back.
+  Shell settings rem applies through Omarchy's commands run once each; delete a marker in
+  `~/.local/state/rem/applied/` to apply one again.
 - Root for coding agents goes through `pkexec`: Omarchy's password prompt shows the command and
   which agent asked.
 

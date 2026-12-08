@@ -1,102 +1,32 @@
-# Hyprland + Omarchy, user side: the Hyprland entry file (Omarchy's config plus this machine's
-# overrides), the files Omarchy's apps read from ~/.config, GTK settings, the static theme and
-# wallpaper, and screen-off on idle. The shell's layout and plugins are in ./rem-shell.nix. The
-# system side (compositor, shell, apps, themes, keyring) is os/hyprland.nix.
-#
-# Files the desktop itself rewrites (qtengine's config, the keyboard layout; the shell's layout
-# in ./rem-shell.nix) are only seeded: copied once when missing, so changes made in the desktop
-# survive `nh home switch`. Delete one to get the default back.
+# Hyprland, user side: the entry file (Omarchy's config plus this machine's overrides), the
+# keyboard layout and screen-off on idle. The system side is os/hyprland.nix.
 {
   config,
   lib,
   pkgs,
-  ownPkgs,
   remLib,
   ...
 }:
 
-let
-  theme = "${ownPkgs.omarchy-theme}/${ownPkgs.omarchy-theme.themePath}";
-
-  # Defaults for the seeded files: target (under ~/.config) -> source.
-  seeds = {
-    # Omarchy's theme switcher rewrites it (omarchy-theme-set-qt).
-    "qtengine/config.json" = "${ownPkgs.omarchySrc}/config/qtengine/config.json";
-    # The keyboard layout Omarchy's Hyprland config reads (default/hypr/keyboard.lua): Spanish.
-    "omarchy/keyboard-layouts" = pkgs.writeText "keyboard-layouts" ''
-      XKBLAYOUT=es
-    '';
-  };
-in
 {
-  imports = [ ./rem-shell.nix ];
-
   # Omarchy's config from the package, then the overrides in this file.
   xdg.configFile."hypr/hyprland.lua".source = ./hyprland/hyprland.lua;
 
-  # foot reads Omarchy's settings, which include the current theme's colours.
-  xdg.configFile."foot/foot.ini".source = "${ownPkgs.omarchySrc}/config/foot/foot.ini";
-
-  # Omarchy's menu extension (loaded live over pkgs/omarchy's empty base menu).
-  xdg.configFile."omarchy/extensions/omarchy-menu.jsonc" = {
-    source = ./hyprland/omarchy-menu.jsonc;
-    onChange = "/run/current-system/sw/bin/omarchy-menu refresh 2>/dev/null || true";
-  };
-
-  home.activation.seedOmarchyFiles = lib.hm.dag.entryAfter [ "linkGeneration" ] (
-    lib.concatStrings (
-      lib.mapAttrsToList (
-        target: source:
-        remLib.seedFile {
-          target = "${config.xdg.configHome}/${target}";
-          inherit source;
-        }
-      ) seeds
-    )
+  # The keyboard layout Omarchy's Hyprland config reads (default/hypr/keyboard.lua): Spanish.
+  # Only seeded: Omarchy's keyboard settings rewrite it. Delete it to get this default back.
+  home.activation.seedKeyboardLayouts = lib.hm.dag.entryAfter [ "linkGeneration" ] (
+    remLib.seedFile {
+      target = "${config.xdg.configHome}/omarchy/keyboard-layouts";
+      source = pkgs.writeText "keyboard-layouts" ''
+        XKBLAYOUT=es
+      '';
+    }
   );
 
-  xdg.mimeApps.defaultApplications = {
-    "inode/directory" = [ "folio.desktop" ];
-    "image/png" = [ "omaview.desktop" ];
-    "image/jpeg" = [ "omaview.desktop" ];
-    "image/gif" = [ "omaview.desktop" ];
-    "image/webp" = [ "omaview.desktop" ];
-    "image/bmp" = [ "omaview.desktop" ];
-    "image/tiff" = [ "omaview.desktop" ];
-    "image/svg+xml" = [ "omaview.desktop" ];
-    "image/x-icon" = [ "omaview.desktop" ];
-    "image/x-tga" = [ "omaview.desktop" ];
-    "image/x-portable-pixmap" = [ "omaview.desktop" ];
-    "image/x-portable-graymap" = [ "omaview.desktop" ];
-    "image/x-portable-bitmap" = [ "omaview.desktop" ];
-    "image/x-xbitmap" = [ "omaview.desktop" ];
-    "image/x-xpixmap" = [ "omaview.desktop" ];
-    "image/heif" = [ "omaview.desktop" ];
-    "image/heic" = [ "omaview.desktop" ];
-    "image/avif" = [ "omaview.desktop" ];
-    "image/jxl" = [ "omaview.desktop" ];
-  };
-
-  # GTK as omarchy-theme-set-gnome leaves it for a dark theme: Adwaita-dark (GTK 3), dark
-  # libadwaita, Adwaita icons. Plus the cursor.
-  dconf.settings."org/gnome/desktop/interface" = {
-    color-scheme = "prefer-dark";
-    gtk-theme = "Adwaita-dark";
-    icon-theme = "Adwaita";
-    cursor-theme = "Bibata-Modern-Classic";
-    cursor-size = 24;
-  };
-
-  # What omarchy-theme-set would leave behind, fixed to one theme (pkgs/omarchy-theme/navy).
-  home.file.".local/state/omarchy/current/theme".source = theme;
-  home.file.".local/state/omarchy/current/theme.name".text = ownPkgs.omarchy-theme.themeName;
-  home.file.".local/state/omarchy/current/background".source = "${theme}/backgrounds/navy.png";
-
   # Screen off after 10 minutes idle (the shell never locks, see shellConfig.idle in
-  # ./rem-shell.nix). A key press
-  # or mouse move turns it back on (Omarchy's input.lua: key_press/mouse_move_enables_dpms).
-  # Started with the session's graphical-session.target (the default systemdTarget), which UWSM
-  # reaches once Hyprland is up.
+  # ./rem-shell.nix). A key press or mouse move turns it back on (Omarchy's input.lua:
+  # key_press/mouse_move_enables_dpms). Started with the session's graphical-session.target (the
+  # default systemdTarget), which UWSM reaches once Hyprland is up.
   services.hypridle = {
     enable = true;
     settings = {

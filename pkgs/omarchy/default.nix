@@ -10,7 +10,7 @@
 # (./bin/omarchy-launch-versions) overrides upstream's pacman version lookup.
 #
 # The menu (default/omarchy/omarchy-menu.jsonc) is left empty ({}) here so the menu lives in
-# ~/.config/omarchy/extensions/omarchy-menu.jsonc (home/hyprland.nix), editable without root.
+# ~/.config/omarchy/extensions/omarchy-menu.jsonc (home/rem-shell.nix), editable without root.
 # The Navy session theme lives separately in pkgs/omarchy-theme for the same reason.
 #
 # The login screen is upstream's greetd greeter (default/splash), started by
@@ -237,7 +237,7 @@ stdenvNoCC.mkDerivation {
       'file://${dejavu_fonts}/share/fonts/truetype/DejaVuSansMono.ttf'
 
     # Empty base menu: the menu lives in ~/.config/omarchy/extensions/omarchy-menu.jsonc
-    # (home/hyprland.nix) so edits apply without root and reload live.
+    # (home/rem-shell.nix) so edits apply without root and reload live.
     printf '{}\n' > default/omarchy/omarchy-menu.jsonc
 
     runHook postBuild

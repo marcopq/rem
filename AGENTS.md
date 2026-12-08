@@ -14,9 +14,9 @@
 - Apply `home/` changes with `nh home switch` (no password) and `os/` changes with
   `nh os switch`. A flake update needs both, `nh os switch` first. Run these yourself; never ask
   the user to run them.
-- Files the desktop rewrites itself (Omarchy's panels and menus) are only seeded by
-  `home/hyprland.nix` (copied once when missing), so the user's changes survive a rebuild. Never
-  link them from the store.
+- Files the desktop rewrites itself (Omarchy's panels and menus) are only seeded with
+  `remLib.seedFile` (`home/lib.nix`: copied once when missing), so the user's changes survive a
+  rebuild. Never link them from the store.
 - Wrap every remote command run over SSH in `bash -c '…'`, so it works whatever the login shell is.
 - Pass secrets (passwords, tokens) only as the stdin of the single command that consumes them,
   kept apart from any script sent over the same channel.

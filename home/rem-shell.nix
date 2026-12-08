@@ -1,5 +1,6 @@
-# rem's side of Omarchy's shell (Quickshell): the layout in ~/.config/omarchy/shell.json and the
-# shell plugins from pkgs/rem-plugins. Imported by home/hyprland.nix.
+# rem's side of Omarchy's shell (Quickshell): the layout in ~/.config/omarchy/shell.json, the shell
+# plugins from pkgs/rem-plugins and the settings applied to them, and Omarchy's menu. Imported by
+# home/rem-desktop.nix.
 #
 # shell.json is the shell's own file (the bar, Setup, `omarchy plugin` and `omarchy dock` rewrite
 # it), so it is only seeded when missing. Plugin and dock settings are applied through Omarchy's
@@ -106,6 +107,12 @@ let
   managedList = "${config.xdg.configHome}/omarchy/.rem-shell-managed";
 in
 {
+  # Omarchy's menu extension (loaded live over pkgs/omarchy's empty base menu).
+  xdg.configFile."omarchy/extensions/omarchy-menu.jsonc" = {
+    source = ./rem-shell/omarchy-menu.jsonc;
+    onChange = "/run/current-system/sw/bin/omarchy-menu refresh 2>/dev/null || true";
+  };
+
   # A fresh shell.json starts over: every action is applied again.
   home.activation.remShellConfig = lib.hm.dag.entryAfter [ "linkGeneration" ] (
     remLib.seedFile {

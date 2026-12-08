@@ -1,5 +1,5 @@
 # Static Omarchy session theme (Navy), rendered at build time with upstream's template engine.
-# Kept separate from pkgs/omarchy so home/hyprland.nix never evaluates Qt, Hyprland or
+# Kept separate from pkgs/omarchy so home/rem-theme.nix never evaluates Qt, Hyprland or
 # Quickshell, and theme/wallpaper edits apply via `nh home switch` without a password.
 {
   lib,
