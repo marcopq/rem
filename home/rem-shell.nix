@@ -1,5 +1,5 @@
 # rem's side of Omarchy's shell (Quickshell): the layout in ~/.config/omarchy/shell.json and the
-# shell plugins from pkgs/rem-shell. Imported by home/hyprland.nix.
+# shell plugins from pkgs/rem-plugins. Imported by home/hyprland.nix.
 #
 # shell.json is the shell's own file (the bar, `omarchy plugin` and `omarchy bar` rewrite it), so
 # it is only seeded when missing; on every switch just the keys in `managed` are merged in.
@@ -17,8 +17,8 @@ let
   jq = lib.getExe pkgs.jq;
 
   # The plugins linked into ~/.config/omarchy/plugins. An external one is
-  # `ownPkgs.rem-shell.plugin inputs.<name>` (a flake input with `flake = false`).
-  plugins = lib.attrValues ownPkgs.rem-shell.plugins;
+  # `ownPkgs.rem-plugins.plugin inputs.<name>` (a flake input with `flake = false`).
+  plugins = lib.attrValues ownPkgs.rem-plugins.plugins;
 
   # Plugins irrelevant to this desktop (coding agents use T3 Code; no laptop battery/fingerprint).
   disabledPlugins = [
@@ -130,7 +130,7 @@ in
     declared=""
     [ -d "$pluginDir" ] || run mkdir -p "$pluginDir"
     ${lib.concatMapStrings (drv: ''
-      id=$(cat ${drv}/id)
+      id=${lib.escapeShellArg drv.id}
       target=$(readlink -f ${drv}/plugin)
       declared+="$id"$'\n'
       if [ -d "$pluginDir/$id" ] && [ ! -L "$pluginDir/$id" ]; then

@@ -1,11 +1,13 @@
 # rem's Omarchy shell plugins. `plugin src` checks a plugin folder the way `omarchy plugin
 # validate` does, plus that it never calls pacman or yay (neither exists here), and gives a
-# derivation with `$out/id` (its manifest id) and `$out/plugin` (a link to the source).
-# home/rem-shell.nix links each one into ~/.config/omarchy/plugins/<id>.
+# derivation with `$out/plugin` (a link to the source) and the manifest's id as its `id`
+# attribute, read at eval time. home/rem-shell.nix links each one into
+# ~/.config/omarchy/plugins/<id>.
 #
 # Only Omarchy's light source is used, so home/ never evaluates Qt, Quickshell or Hyprland.
 # An external plugin is a flake input with `flake = false`, passed as `plugin inputs.<name>`.
 {
+  lib,
   runCommand,
   omarchySrc,
   bash,
@@ -19,9 +21,13 @@
 let
   plugin =
     src:
-    runCommand "rem-shell-plugin-${baseNameOf src}"
+    let
+      id = (lib.importJSON "${src}/manifest.json").id;
+    in
+    runCommand "rem-plugin-${id}"
       {
         inherit src;
+        passthru = { inherit id; };
         nativeBuildInputs = [
           bash
           coreutils
@@ -48,15 +54,18 @@ let
         fi
 
         mkdir -p $out
-        jq -j .id "$src/manifest.json" > $out/id
         ln -s "$src" $out/plugin
       '';
 in
 {
   inherit plugin;
 
-  # rem's own plugins, each its own derivation.
-  plugins = {
-    "rem.taskbar" = plugin ./rem.taskbar;
-  };
+  # rem's own plugins, each its own derivation, named by its manifest id.
+  plugins = lib.mapAttrs (
+    name: drv:
+    if drv.id == name then
+      drv
+    else
+      throw "pkgs/rem-plugins: plugin `${name}` has id `${drv.id}` in its manifest.json; they must match"
+  ) { "rem.taskbar" = plugin ./rem.taskbar; };
 }

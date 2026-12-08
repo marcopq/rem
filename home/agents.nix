@@ -11,7 +11,7 @@
 }:
 
 let
-  # Omarchy's skill for writing shell plugins (pkgs/rem-shell), from its light source.
+  # Omarchy's skill for writing shell plugins (pkgs/rem-plugins), from its light source.
   makePluginSkill = "${ownPkgs.omarchySrc}/default/agents/skills/omarchy-make-plugin";
 
   agents = inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system};
