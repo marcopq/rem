@@ -8,7 +8,9 @@
 # so what the user changes afterwards sticks. It runs at login (Omarchy's post-boot hook) and,
 # best-effort, on switch. The shell reloads on every write to shell.json and on any event in
 # ~/.config/omarchy/plugins, so both are only touched when something actually changes; a new
-# version of a plugin restarts the shell (remShellRestart).
+# version of a plugin restarts the shell (remShellRestart). The exception is a fresh seed: it
+# clears the markers, so the first apply after it runs every action again, each rewriting
+# shell.json once.
 {
   config,
   lib,
