@@ -7,6 +7,11 @@ state="${XDG_STATE_HOME:-$HOME/.local/state}/rem/applied"
 wait=0
 if [ "${1:-}" = --wait ]; then wait=1 && shift; fi
 
+# Nothing to do when every action has its marker: do not wait for the shell.
+pending=0
+for action in "$@"; do [ -e "$state/$action" ] || pending=1; done
+[ "$pending" = 1 ] || exit 0
+
 up() { omarchy-shell shell ping >/dev/null 2>&1; }
 for _ in $(seq $((wait * 60))); do
   if up; then break; fi
