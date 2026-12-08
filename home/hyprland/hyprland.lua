@@ -58,6 +58,8 @@ local function resize_column(command)
     -- Moving the tape focuses the column in the middle; give the focus back.
     hl.dispatch(hl.dsp.focus({ window = "address:" .. window.address }))
   end
+  -- Hyprland sends no event for a resize within a workspace; rem's taskbar re-dims on request.
+  hl.exec_cmd("omarchy-shell -q rem.taskbar refresh")
 end
 
 -- Super+Left/Right: in a scrolling workspace, move between its columns only, never onto the
