@@ -147,6 +147,31 @@ function separatorIndex(items) {
   return -1
 }
 
+// A monitor's area in Hyprland's layout coordinates, where window positions
+// are given: its pixel size turned by its transform and divided by its scale.
+// Monitors are { x, y, width, height, scale, transform }.
+function monitorArea(monitor) {
+  var scale = Number(monitor.scale) || 1
+  var turned = (Number(monitor.transform) || 0) % 2 === 1
+  var width = Number(turned ? monitor.height : monitor.width) || 0
+  var height = Number(turned ? monitor.width : monitor.height) || 0
+  return { x: Number(monitor.x) || 0, y: Number(monitor.y) || 0, width: width / scale, height: height / scale }
+}
+
+// Whether any of a window shows on its monitor now: it is on the monitor's
+// active workspace, not minimized, and its rectangle overlaps the monitor's
+// area, if only in part. A window scrolled out of view in the scrolling
+// layout lies outside that area. Windows are { workspaceId, minimized, x, y,
+// width, height }; screens are { workspaceId, x, y, width, height }.
+function isOnScreen(window, screen) {
+  if (!window || !screen || window.minimized === true) return false
+  if (window.workspaceId !== screen.workspaceId) return false
+  var x = Number(window.x) || 0, y = Number(window.y) || 0
+  var width = Number(window.width) || 0, height = Number(window.height) || 0
+  return x < screen.x + screen.width && x + width > screen.x
+    && y < screen.y + screen.height && y + height > screen.y
+}
+
 // The window a click brings forward: those on the workspace in front of the
 // user first, then minimized ones, then the rest. Clicking again while one of
 // them is focused moves on to the next. Windows are
@@ -190,6 +215,8 @@ if (typeof module !== "undefined") {
     appGroup: appGroup,
     buildItems: buildItems,
     separatorIndex: separatorIndex,
+    monitorArea: monitorArea,
+    isOnScreen: isOnScreen,
     pickWindow: pickWindow,
     windowAddress: windowAddress
   }

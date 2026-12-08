@@ -121,6 +121,40 @@ test("the separator stands between tiled and floating apps, only when there are 
   assert.strictEqual(model.separatorIndex([]), -1)
 })
 
+test("a monitor's area is its size over its scale, turned by its transform", () => {
+  assert.deepStrictEqual(
+    model.monitorArea({ x: 0, y: 0, width: 2560, height: 1440, scale: 1.25, transform: 0 }),
+    { x: 0, y: 0, width: 2048, height: 1152 }
+  )
+  assert.deepStrictEqual(
+    model.monitorArea({ x: 2048, y: 0, width: 1920, height: 1080, scale: 1, transform: 1 }),
+    { x: 2048, y: 0, width: 1080, height: 1920 }
+  )
+})
+
+test("a window is on screen when it overlaps its monitor's active workspace, even in part", () => {
+  const screen = { workspaceId: 1, x: 0, y: 0, width: 2048, height: 1152 }
+  const window = (extra) => Object.assign({ workspaceId: 1, minimized: false, x: 12, y: 44, width: 1005, height: 1096 }, extra)
+  assert.strictEqual(model.isOnScreen(window(), screen), true)
+  // Half scrolled out on either side still shows.
+  assert.strictEqual(model.isOnScreen(window({ x: 1541 }), screen), true)
+  assert.strictEqual(model.isOnScreen(window({ x: -498 }), screen), true)
+  // Scrolled out of view, just touching an edge or past it.
+  assert.strictEqual(model.isOnScreen(window({ x: 2048 }), screen), false)
+  assert.strictEqual(model.isOnScreen(window({ x: -1005 }), screen), false)
+  assert.strictEqual(model.isOnScreen(window({ x: 3579 }), screen), false)
+  // Another workspace of that monitor, or minimized.
+  assert.strictEqual(model.isOnScreen(window({ workspaceId: 2 }), screen), false)
+  assert.strictEqual(model.isOnScreen(window({ minimized: true }), screen), false)
+})
+
+test("a monitor right of another counts from its own left edge", () => {
+  const screen = { workspaceId: 11, x: 2048, y: 0, width: 1920, height: 1080 }
+  const window = { workspaceId: 11, minimized: false, x: 2506, y: 8, width: 800, height: 600 }
+  assert.strictEqual(model.isOnScreen(window, screen), true)
+  assert.strictEqual(model.isOnScreen(Object.assign({}, window, { x: 1200 }), screen), false)
+})
+
 test("a click picks the window in front, then cycles", () => {
   const windows = [
     { workspaceId: 2, minimized: false, activated: false },
