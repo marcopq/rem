@@ -7,8 +7,8 @@ import qs.Commons as Commons
 import qs.Ui
 import "TaskbarModel.js" as Model
 
-// A taskbar for the bar, modelled on Omarchy's dock: pinned apps, then running
-// apps, one button per app. Left click focuses the app's window (cycling
+// A taskbar for the bar, modelled on Omarchy's dock: the dock's apps button,
+// then pinned apps and running apps, one button per app. Left click focuses the app's window (cycling
 // through several) or launches it; middle click opens a new one. Settings
 // (inline in its shell.json entry): `pinned`, a list of desktop ids.
 BarWidget {
@@ -25,8 +25,6 @@ BarWidget {
   readonly property int slotSize: root.barSize
   readonly property int iconSize: Math.round(root.barSize * 0.625)
   readonly property color foreground: root.bar ? root.bar.barForeground : Commons.Color.foreground
-  // The edge the running marks sit on: the one away from the screen edge.
-  readonly property string position: root.bar ? root.bar.position : "top"
 
   // Entries that can claim a terminal app's or a web app's window.
   readonly property var terminalEntries: {
@@ -147,7 +145,45 @@ BarWidget {
   Grid {
     id: row
     anchors.centerIn: parent
-    columns: root.vertical ? 1 : Math.max(1, root.items.length)
+    columns: root.vertical ? 1 : root.items.length + 1
+
+    // Opens Omarchy's app grid, as the dock's first slot does.
+    WidgetButton {
+      id: appsButton
+      bar: root.bar
+      hasVisualContent: true
+      labelVisible: false
+      fixedWidth: root.slotSize
+      fixedHeight: root.slotSize
+      tooltipText: strings.t("apps.tooltip")
+      onPressed: function(mouseButton) {
+        if (mouseButton === Qt.LeftButton && root.bar) root.bar.run("omarchy-shell omarchy.dock apps")
+      }
+
+      // A grid of app squares reads as "all apps" in any icon theme. Copied
+      // from Omarchy's dock (shell/plugins/dock/DockWindow.qml, AppsSlot; MIT),
+      // tinted with the bar's foreground.
+      Grid {
+        // Snapped to device pixels, so a scaled display can use its half steps.
+        readonly property real square: Math.round(root.iconSize * 0.185 * Screen.devicePixelRatio) / Screen.devicePixelRatio
+
+        anchors.centerIn: parent
+        columns: 3
+        spacing: Math.round(root.iconSize * 0.09)
+        scale: appsButton.pressScale
+
+        Repeater {
+          model: 9
+
+          delegate: Rectangle {
+            width: parent.square
+            height: parent.square
+            radius: Math.max(1, Math.round(parent.square * 0.2))
+            color: root.foreground
+          }
+        }
+      }
+    }
 
     Repeater {
       model: root.items
@@ -157,8 +193,6 @@ BarWidget {
       delegate: WidgetButton {
         id: button
         required property var modelData
-        readonly property bool running: modelData.windows.length > 0
-        readonly property bool focused: modelData.windows.some(function(window) { return window.toplevel.activated })
 
         bar: root.bar
         hasVisualContent: true
@@ -179,28 +213,6 @@ BarWidget {
           source: root.iconFor(button.modelData)
           asynchronous: true
           scale: button.pressScale
-          opacity: button.running ? 1 : 0.75
-        }
-
-        // The running mark: a dot, widened for the focused app.
-        Rectangle {
-          readonly property real length: button.focused ? root.iconSize * 0.6 : 4
-          readonly property bool alongBar: !root.vertical
-          visible: button.running
-          width: alongBar ? length : 2
-          height: alongBar ? 2 : length
-          radius: 1
-          color: button.focused ? Commons.Color.accent : root.foreground
-          opacity: button.focused ? 1 : 0.6
-          x: root.position === "left" ? parent.width - width - 1
-            : root.position === "right" ? 1
-            : (parent.width - width) / 2
-          y: root.position === "top" ? parent.height - height - 1
-            : root.position === "bottom" ? 1
-            : (parent.height - height) / 2
-
-          Behavior on width { NumberAnimation { duration: Style.duration(160); easing.type: Easing.OutCubic } }
-          Behavior on height { NumberAnimation { duration: Style.duration(160); easing.type: Easing.OutCubic } }
         }
       }
     }

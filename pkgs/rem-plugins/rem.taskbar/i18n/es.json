@@ -1,3 +1,4 @@
 {
+  "apps.tooltip": "Aplicaciones",
   "tooltip.windows": { "one": "%1 (%2 ventana)", "other": "%1 (%2 ventanas)" }
 }
