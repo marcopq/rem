@@ -7,6 +7,7 @@
   pkgs,
   inputs,
   ownPkgs,
+  remLib,
   ...
 }:
 
@@ -70,27 +71,13 @@ in
   home.file.".gemini/config/hooks.json".source = antigravityHooks;
 
   # Merge Antigravity's standalone CLI settings while keeping agy's own runtime state writable.
-  home.activation.mergeAntigravitySettings = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-    if [ -z "''${DRY_RUN:-}" ]; then
-      dir="${config.home.homeDirectory}/.gemini/antigravity-cli"
-      target="$dir/settings.json"
-      mkdir -p "$dir"
-      if [ -L "$target" ]; then
-        case "$(readlink "$target" || true)" in
-          /nix/store/*) rm -f "$target" ;;
-        esac
-      fi
-      [ -s "$target" ] || echo '{}' >"$target"
-      tmp=$(mktemp "$dir/settings.json.tmp.XXXXXX")
-      if ${lib.getExe pkgs.jq} -s '.[0] * .[1]' "$target" ${antigravitySettingsFile} >"$tmp"; then
-        chmod 600 "$tmp"
-        mv -f "$tmp" "$target"
-      else
-        rm -f "$tmp"
-        echo "mergeAntigravitySettings: invalid $target, left as is" >&2
-      fi
-    fi
-  '';
+  home.activation.mergeAntigravitySettings = lib.hm.dag.entryAfter [ "writeBoundary" ] (
+    remLib.mergeJsonFile {
+      target = "${config.home.homeDirectory}/.gemini/antigravity-cli/settings.json";
+      source = antigravitySettingsFile;
+      mode = "600";
+    }
+  );
 
   # Claude Code registers this handler (claude-cli:// links) in mimeapps.list at login;
   # declared here so Home Manager keeps it.

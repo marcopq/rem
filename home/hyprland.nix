@@ -11,6 +11,7 @@
   lib,
   pkgs,
   ownPkgs,
+  remLib,
   ...
 }:
 
@@ -42,18 +43,15 @@ in
     onChange = "/run/current-system/sw/bin/omarchy-menu refresh 2>/dev/null || true";
   };
 
-  # Copy each seed when its target is missing, or is still a link into the store (left by an
-  # older generation that managed the file).
   home.activation.seedOmarchyFiles = lib.hm.dag.entryAfter [ "linkGeneration" ] (
     lib.concatStrings (
-      lib.mapAttrsToList (target: source: ''
-        dest=${lib.escapeShellArg "${config.xdg.configHome}/${target}"}
-        if [ ! -e "$dest" ] || [[ "$(readlink "$dest" 2>/dev/null || true)" == /nix/store/* ]]; then
-          run mkdir -p "$(dirname "$dest")"
-          run rm -f "$dest"
-          run install -m644 ${source} "$dest"
-        fi
-      '') seeds
+      lib.mapAttrsToList (
+        target: source:
+        remLib.seedFile {
+          target = "${config.xdg.configHome}/${target}";
+          inherit source;
+        }
+      ) seeds
     )
   );
 

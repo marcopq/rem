@@ -10,11 +10,11 @@
   lib,
   pkgs,
   ownPkgs,
+  remLib,
   ...
 }:
 
 let
-  jq = lib.getExe pkgs.jq;
 
   # The plugins linked into ~/.config/omarchy/plugins. An external one is
   # `ownPkgs.rem-plugins.plugin inputs.<name>` (a flake input with `flake = false`).
@@ -98,27 +98,19 @@ let
   managedList = "${config.xdg.configHome}/omarchy/.rem-shell-managed";
 in
 {
-  home.activation.remShellConfig = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
-    shellDest=${lib.escapeShellArg "${config.xdg.configHome}/omarchy/shell.json"}
-    # Seeded when missing, or still a link into the store from an older generation.
-    if [ ! -e "$shellDest" ] || [[ "$(readlink "$shellDest" 2>/dev/null || true)" == /nix/store/* ]]; then
-      run mkdir -p "$(dirname "$shellDest")"
-      run rm -f "$shellDest"
-      run install -m644 ${shellSeedFile} "$shellDest"
-    fi
-    if [ -z "''${DRY_RUN:-}" ]; then
-      shellTmp=$(mktemp "$(dirname "$shellDest")/shell.json.tmp.XXXXXX")
-      if ! ${jq} -s '.[0] * .[1]' "$shellDest" ${shellManagedFile} >"$shellTmp"; then
-        rm -f "$shellTmp"
-        echo "remShellConfig: invalid $shellDest, left as is" >&2
-      elif cmp -s "$shellTmp" "$shellDest"; then
-        rm -f "$shellTmp"
-      else
-        chmod 644 "$shellTmp"
-        mv -f "$shellTmp" "$shellDest"
-      fi
-    fi
-  '';
+  home.activation.remShellConfig = lib.hm.dag.entryAfter [ "linkGeneration" ] (
+    let
+      target = "${config.xdg.configHome}/omarchy/shell.json";
+    in
+    remLib.seedFile {
+      inherit target;
+      source = shellSeedFile;
+    }
+    + remLib.mergeJsonFile {
+      inherit target;
+      source = shellManagedFile;
+    }
+  );
 
   # Links each plugin as pluginDir/<id> (a home.file link would be rewritten every generation,
   # reloading every plugin). Reconcile only: a right link is left alone, a real directory there

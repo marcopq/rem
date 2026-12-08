@@ -10,6 +10,7 @@
 
 {
   imports = [
+    ./lib.nix
     ./base.nix
     ./gaming.nix
     ./hyprland.nix
