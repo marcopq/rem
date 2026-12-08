@@ -6,10 +6,16 @@
   lib,
   pkgs,
   inputs,
+  hostName,
   ...
 }:
 
 let
+  # Omarchy's skill for writing shell plugins (pkgs/rem-shell), from its light source.
+  makePluginSkill = "${
+    (import ../pkgs { inherit pkgs inputs hostName; }).omarchySrc
+  }/default/agents/skills/omarchy-make-plugin";
+
   agents = inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system};
 
   # By default the package puts Codex, Cursor Agent, Grok and OpenCode on T3's PATH too.
@@ -56,6 +62,11 @@ in
     # MCP server for Nix lookups, started by the repo's .mcp.json.
     pkgs.mcp-nixos
   ];
+
+  # Omarchy's plugin-writing skill for Claude Code and Antigravity (agy's global skills dir is
+  # ~/.gemini/config/skills). Omarchy's other skill, `omarchy`, is about Arch and is left out.
+  home.file.".claude/skills/omarchy-make-plugin".source = makePluginSkill;
+  home.file.".gemini/config/skills/omarchy-make-plugin".source = makePluginSkill;
 
   # Standalone `agy` CLI reads ~/.gemini/config/hooks.json outside workspaces.
   home.file.".gemini/config/hooks.json".source = antigravityHooks;

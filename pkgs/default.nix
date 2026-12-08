@@ -37,5 +37,7 @@ rec {
   omarchy-theme = pkgs.callPackage ./omarchy-theme {
     inherit omarchySrc omarchyVersion;
   };
+  # rem's Omarchy shell plugins (validated), and `rem-shell.plugin` to validate external ones.
+  rem-shell = pkgs.callPackage ./rem-shell { inherit omarchySrc; };
   rem-cli = pkgs.callPackage ./rem-cli { inherit hostName; };
 }

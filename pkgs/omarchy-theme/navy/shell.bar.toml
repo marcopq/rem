@@ -1,0 +1,12 @@
+# The shell's [bar] section for this theme. omarchy-theme-set-templates replaces the generated
+# section with this whole file, so it repeats upstream's keys (default/themed/shell.toml.tpl)
+# with the colours from ./colors.toml (background, foreground, red); only the height differs.
+[bar]
+background       = "#171c2b"
+background-alpha = 1.0
+text             = "#dee4f2"
+active           = "#da4453"
+scale-with-font  = true
+# Top bar height (upstream: 26).
+size-horizontal  = 32
+size-vertical    = 28

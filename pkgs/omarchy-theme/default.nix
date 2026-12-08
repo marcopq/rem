@@ -45,6 +45,8 @@ stdenvNoCC.mkDerivation {
     chmod +x stubs/omarchy-theme-set-glass
     PATH=$PWD/stubs:$PWD/work/bin:$PATH OMARCHY_PATH=$PWD/work bash work/bin/omarchy-theme-set-templates
     test -s "$next/shell.toml"
+    # navy/shell.bar.toml replaced the generated [bar] section.
+    grep -qx "size-horizontal  = 32" "$next/shell.toml"
 
     runHook postBuild
   '';
