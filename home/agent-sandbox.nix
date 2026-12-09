@@ -89,10 +89,11 @@ let
     2. Make the change and run `rem-build` (formats, checks and builds the configuration).
     3. Commit it. `rem-apply` only applies committed changes.
     4. Summarize for the user what changes and why.
-    5. Run `rem-apply`. The user reviews the change (a notification, then Zed), may edit it, and
-       types the password if the system changes (not for `home/`-only changes); the command waits
-       and prints the result. If the user cancels, ask what to change instead of retrying. If it was
-       applied, run `git pull --rebase` (it picks up any edits the user made).
+    5. Run `rem-apply`. The user reviews the change in a notification (and in Zed if they open
+       it), may edit it, and types the password if the system changes (not for `home/`-only
+       changes); the command waits and prints the result. If the user cancels, ask what to change
+       instead of retrying. If it was applied, run `git pull --rebase` (it picks up any edits the
+       user made).
     6. Applying restarts this sandbox's server when the change touches the sandbox (often: a new
        agent version), which interrupts your turn. If `rem-apply` was interrupted, don't run it
        again: read its result with

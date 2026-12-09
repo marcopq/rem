@@ -159,7 +159,7 @@ while true; do
   # A notification that stays until answered. No default: applying needs the click on
   # "Aplicar"; closing the notification cancels.
   choice=$(notify-send --app-name="$title" --urgency=critical --wait \
-    --action=review="Revisar en Zed" --action=apply="Aplicar" --action=cancel="Cancelar" \
+    --action=review="Editor" --action=apply="Aplicar" --action=cancel="Cancelar" \
     "$title" "$body" 2>>"$log") || choice=
   case "$choice" in
     apply)
