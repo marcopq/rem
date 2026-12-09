@@ -3,9 +3,9 @@
 # --config: the sandbox home/agent-sandbox.nix describes in <file> (JSON: label, PATH, mounts,
 #   D-Bus calls, hyprctl queries, files for agent-sandbox-seed).
 # --build: minimal sandbox used by rem-apply on the host: no D-Bus, display or GPU, an empty
-#   $HOME (plus a build cache), the user's repo and the agent's clone read-only.
-# Set by default.nix: $hostRepoInside, $agentRepoInBuild, $applyUnitPath, $hyprctlReadonly,
-# $screenshotd.
+#   $HOME (plus a build cache), the user's repo and the agent's home read-only.
+# Set by default.nix: $hostRepoInside, $agentHomeInBuild, $applyUnitPath, $hyprctlReadonly,
+# $screenshotd, $wlSecurityContext.
 
 U=$HOME
 R=${XDG_RUNTIME_DIR:?}
@@ -36,15 +36,21 @@ case "${1:-}" in
     --tmpfs "$U"
     --bind "$U/.cache/rem-apply" "$U/.cache"
     --ro-bind "$U/nixos-config" "$U/nixos-config"
-    --ro-bind-try "$SBX_HOME/nixos-config" "$agentRepoInBuild"
+    # The agent's whole home, so symlinks the agent left there (e.g. ~/nixos-config) resolve
+    # inside this sandbox, never on the host.
+    --ro-bind-try "$SBX_HOME" "$agentHomeInBuild"
     --setenv PATH "$(dirname "$(command -v git)"):/run/current-system/sw/bin"
     --chdir /
   )
-  exec bwrap "${args[@]}" "$@" {wl_keep}>&-
+  exec bwrap "${args[@]}" -- "$@"
   ;;
 --config)
   config=${2:?agent-sandbox: --config needs a file}
   shift 2
+  if ! jq -e 'type == "object"' "$config" >/dev/null 2>&1; then
+    echo "agent-sandbox: $config is not a JSON object" >&2
+    exit 1
+  fi
   ;;
 *)
   echo "Usage: agent-sandbox --config <file> <command> [args...] | agent-sandbox --build <command> [args...]" >&2
@@ -52,15 +58,22 @@ case "${1:-}" in
   ;;
 esac
 
-# A list from the config, one item per line. ~ at the start of a path is the user's home.
-list() { jq -r "$1 // [] | .[]" "$config" | sed "s|^~|$U|"; }
+# A list from the config, one item per line.
+list() { jq -r "$1 // [] | .[]" "$config"; }
+# Paths: ~ or a ~/ prefix is the user's home (also after the tab of from<TAB>to lines).
+home_paths() { sed "s|^~/|$U/|; s|^~$|$U|; s|\t~/|\t$U/|; s|\t~$|\t$U|"; }
 
 # Home Manager's packages (claude, mcp-nixos, ...) are in the real $HOME's profile, hidden
 # inside: use the current generation's store path instead.
 hm_path=$(readlink -f "$U/.local/state/home-manager/gcroots/current-home")/home-path
 
-mkdir -p "$SBX_HOME" "$R/agent-sandbox/tmp"
+mkdir -p "$SBX_HOME" "$R/agent-sandbox"
 bus="$R/agent-sandbox/bus-$$"
+hypr="$R/agent-sandbox/hypr-$$"
+shot="$R/agent-sandbox/screenshot-$$"
+wl="$R/agent-sandbox/wayland-$$"
+proxy_pid='' hypr_pid='' shot_pid=''
+trap 'kill $proxy_pid $hypr_pid $shot_pid 2>/dev/null; rm -f "$bus" "$wl" "$hypr" "$shot"' EXIT
 
 # Filtered session bus, one method at a time. No --talk: talking to a name opens every object of
 # the process that owns it (e.g. the shell's own interfaces). Starting rem-apply and reading its
@@ -75,23 +88,15 @@ proxy_pid=$!
 
 # hyprctl through hyprctl-readonly (only the config's queries), when running under Hyprland.
 sig=${HYPRLAND_INSTANCE_SIGNATURE:-}
-hypr="$R/agent-sandbox/hypr-$$"
-hypr_pid=
 if [ -n "$sig" ] && [ -S "$R/hypr/$sig/.socket.sock" ]; then
   mapfile -t queries < <(list .hyprctl.queries)
   "$hyprctlReadonly" "$R/hypr/$sig/.socket.sock" "$hypr" "${queries[@]}" &
   hypr_pid=$!
 fi
-# ~/tmp inside: what the host leaves for the agent (screenshots). Files older than a day go, so a
-# second sandbox started meanwhile doesn't delete the first one's.
-mkdir -p "$SBX_HOME/tmp"
-find "$SBX_HOME/tmp" -mindepth 1 -mtime +0 -delete
-shot="$R/agent-sandbox/screenshot-$$"
-"$screenshotd" "$shot" "$SBX_HOME/tmp" &
+# Screenshots: taken on the host, sent back over the socket; `screenshot` saves them inside.
+"$screenshotd" "$shot" &
 shot_pid=$!
 
-wl="$R/agent-sandbox/wayland-$$"
-trap 'kill $proxy_pid $hypr_pid $shot_pid 2>/dev/null; rm -f "$bus" "$wl" "$hypr" "$shot"' EXIT
 for _ in $(seq 50); do
   [ -S "$bus" ] && [ -S "$shot" ] && { [ -z "$hypr_pid" ] || [ -S "$hypr" ]; } && break
   sleep 0.1
@@ -106,25 +111,28 @@ done
 exec {wl_keep}<> <(:)
 exec {wl_close}<"/proc/self/fd/$wl_keep"
 wl_args=()
-if [ -n "${WAYLAND_DISPLAY:-}" ] && "$wlSecurityContext" "$wl" "$wl_close" agent-sandbox; then
-  wl_args=(--ro-bind "$wl" "$R/wayland-0" --setenv WAYLAND_DISPLAY wayland-0)
+rm -f "$wl"
+if [ -n "${WAYLAND_DISPLAY:-}" ] && timeout 5 "$wlSecurityContext" "$wl" "$wl_close" agent-sandbox; then
+  wl_args=(
+    --ro-bind "$wl" "$R/wayland-0" --setenv WAYLAND_DISPLAY wayland-0
+    --setenv XDG_SESSION_TYPE wayland --setenv QT_QPA_PLATFORM wayland
+  )
 else
   echo "agent-sandbox: no Wayland inside the sandbox" >&2
 fi
 exec {wl_close}<&-
 
 args+=(
-  # /tmp shared by every running copy of the sandbox (in the host's runtime dir, emptied at
-  # logout): a second copy of an app finds the first one's socket there, e.g. Antigravity
-  # Desktop's single-instance socket, which also receives antigravity:// login links.
-  --bind "$R/agent-sandbox/tmp" /tmp
+  --tmpfs /tmp
   --ro-bind /sys /sys
   --ro-bind-try /run/opengl-driver /run/opengl-driver
   --ro-bind-try /run/opengl-driver-32 /run/opengl-driver-32
   --ro-bind /var/log/journal /var/log/journal
   --dev-bind /dev/dri /dev/dri
 )
-for d in /dev/nvidia*; do args+=(--dev-bind "$d" "$d"); done
+for d in /dev/nvidia*; do
+  if [ -e "$d" ]; then args+=(--dev-bind "$d" "$d"); fi
+done
 args+=(
   # Home: private dir with the agent's clone and the user's repo as its origin (ro). The user
   # reaches this home from the host at $SBX_HOME.
@@ -135,13 +143,13 @@ args+=(
 # An entry is a path (mounted at the same place) or {from, to}.
 while IFS=$'\t' read -r from to; do
   args+=(--ro-bind "$from" "$to")
-done < <(jq -r '.mounts.readOnly // [] | .[] | if type == "string" then [., .] else [.from, (.to // .from)] end | @tsv' "$config" | sed "s|^~|$U|; s|\t~|\t$U|")
+done < <(jq -r '.mounts.readOnly // [] | .[] | if type == "string" then [., .] else [.from, (.to // .from)] end | @tsv' "$config" | home_paths)
 while IFS=$'\t' read -r from to; do
   args+=(--bind "$from" "$to")
-done < <(jq -r '.mounts.readWrite // [] | .[] | if type == "string" then [., .] else [.from, (.to // .from)] end | @tsv' "$config" | sed "s|^~|$U|; s|\t~|\t$U|")
+done < <(jq -r '.mounts.readWrite // [] | .[] | if type == "string" then [., .] else [.from, (.to // .from)] end | @tsv' "$config" | home_paths)
 while IFS= read -r d; do
   if [ -d "$d" ]; then args+=(--tmpfs "$d"); fi
-done < <(list .mounts.hide)
+done < <(list .mounts.hide | home_paths)
 
 args+=(
   # Runtime dir: only the sandbox's Wayland, the filtered session bus and hyprctl, the screenshot
@@ -159,12 +167,11 @@ if [ -n "$hypr_pid" ]; then
     --setenv HYPRLAND_INSTANCE_SIGNATURE "$sig"
   )
 fi
-path=$(list .path | paste -sd:)
+path=$(list .path | home_paths | paste -sd:)
 args+=(
   --setenv PATH "${path:+$path:}$hm_path/bin:/run/current-system/sw/bin"
   --setenv AGENT_SANDBOX_CONFIG "$config"
   --setenv XDG_RUNTIME_DIR "$R"
-  --setenv XDG_SESSION_TYPE wayland --setenv QT_QPA_PLATFORM wayland
   --setenv DBUS_SESSION_BUS_ADDRESS "unix:path=$R/bus"
   --setenv NIXOS_XDG_OPEN_USE_PORTAL 1
   --setenv NIX_PATH "${NIX_PATH:-nixpkgs=flake:nixpkgs}"
@@ -173,4 +180,4 @@ args+=(
   --setenv TERM "${TERM:-xterm-256color}"
   --chdir "$U"
 )
-bwrap "${args[@]}" "$@" {wl_keep}>&-
+bwrap "${args[@]}" -- "$@" {wl_keep}>&-

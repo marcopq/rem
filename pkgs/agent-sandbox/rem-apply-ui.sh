@@ -30,7 +30,10 @@ busy() { body=$1 notify --urgency=low; }
 zed() { systemd-run --user --scope --collect --quiet "$zeditor" "$@" >/dev/null 2>&1 || true; }
 # Text from the agent's commits and the build: no control characters (terminal escapes).
 clean() { LC_ALL=C tr -d '\000-\010\013-\037\177'; }
+# A run that doesn't apply leaves no `agente` branch behind (the agent could fetch it).
+drop_branch() { git -C "$repo" update-ref -d refs/heads/agente 2>/dev/null || true; }
 fail() {
+  drop_branch
   printf '%s\n' "$1"
   tail -n 40 "$log" | clean
   echo "RESULT=failed"
@@ -182,6 +185,7 @@ while true; do
       fi
       ;;
     *)
+      drop_branch
       echo "RESULT=cancelled"
       body="Cancelado." notify --urgency=low --expire-time=5000
       exit 0

@@ -13,7 +13,6 @@
   bash,
   bubblewrap,
   coreutils,
-  findutils,
   gawk,
   git,
   gnugrep,
@@ -40,8 +39,9 @@ let
   # Where agent-sandbox mounts the user's repo (the agent clone's origin); rem-cli's commands
   # look for it there.
   inherit (rem-cli) hostRepoInside;
-  # Where the build sandbox mounts the agent's clone (read-only).
-  agentRepoInBuild = "/run/agent-repo";
+  # Where the build sandbox mounts the agent's home (read-only), and the agent's clone there.
+  agentHomeInBuild = "/run/agent-home";
+  agentRepoInBuild = "${agentHomeInBuild}/nixos-config";
   applyUnitPath = "/org/freedesktop/systemd1/unit/rem_2dapply_2eservice";
 
   # A bash script ./<name>.sh with its dependencies on PATH; vars: Nix values set as shell
@@ -94,7 +94,6 @@ let
       bubblewrap
       xdg-dbus-proxy
       coreutils
-      findutils
       gnused
       git
       jq
@@ -103,7 +102,7 @@ let
       libnotify
     ];
     vars = {
-      inherit hostRepoInside agentRepoInBuild applyUnitPath;
+      inherit hostRepoInside agentHomeInBuild applyUnitPath;
       hyprctlReadonly = lib.getExe hyprctlReadonly;
       screenshotd = lib.getExe screenshotd;
       wlSecurityContext = lib.getExe wlSecurityContext;
@@ -172,7 +171,7 @@ let
       })
       (script {
         name = "antigravity";
-        deps = [ ];
+        deps = [ coreutils ];
         vars.antigravityHub = lib.getExe antigravity-hub;
       })
     ];

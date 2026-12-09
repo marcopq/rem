@@ -70,7 +70,7 @@ let
     - Links you open (`xdg-open`) open in the user's browser outside the sandbox.
     - `screenshot [all|<monitor>]` takes a screenshot of the user's screen and prints where it
       saved it (`~/tmp/…`); the user gets a notification each time. Take one only when you need
-      to see the screen. `~/tmp` is cleared of files older than a day when the sandbox starts.
+      to see the screen. Screenshots older than a day are deleted when you take a new one.
     - `hyprctl` is read-only here: queries (${
       lib.concatMapStringsSep ", " (q: "`${q}`") hyprctlQueries
     }) work; actions (`dispatch`, `keyword`, `reload`, ...) are refused. Ask the user to do those.
