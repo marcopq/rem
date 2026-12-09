@@ -3,7 +3,7 @@
 # JSON file home/agent-sandbox.nix writes and passes with `agent-sandbox --config <file>`.
 # Host side: agent-sandbox, rem-apply-ui (the rem-apply user service) and the helpers they
 # start. `passthru.inside`: the commands for the sandbox's PATH (rem-apply, screenshot,
-# agent-sandbox-seed).
+# agent-sandbox-seed, antigravity).
 {
   lib,
   stdenv,
@@ -30,6 +30,8 @@
   xdg-dbus-proxy,
   zed-editor,
   rem-cli,
+  # Antigravity Desktop (llm-agents), run inside the sandbox by its `antigravity` wrapper.
+  antigravity-hub,
   # This host's name (nixosConfigurations.<hostName>, homeConfigurations."marco@<hostName>").
   hostName,
 }:
@@ -164,6 +166,11 @@ let
         vars = { inherit hostRepoInside; };
       })
       (python "screenshot")
+      (script {
+        name = "antigravity";
+        deps = [ ];
+        vars.antigravityHub = lib.getExe antigravity-hub;
+      })
     ];
   };
 in
@@ -176,7 +183,7 @@ symlinkJoin {
     hyprctlReadonly
     screenshotd
   ];
-  passthru = { inherit inside; };
+  passthru = { inherit inside antigravity-hub; };
   meta.description = "The coding agents' bubblewrap sandbox";
   meta.mainProgram = "agent-sandbox";
 }

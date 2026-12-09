@@ -13,7 +13,7 @@ SBX_HOME=$U/.local/share/agent-sandbox/home
 
 args=(
   --unshare-all --share-net --die-with-parent
-  --proc /proc --dev /dev --tmpfs /tmp
+  --proc /proc --dev /dev
   --ro-bind /nix/store /nix/store
   --ro-bind /nix/var/nix/daemon-socket /nix/var/nix/daemon-socket
   --ro-bind /nix/var/nix/profiles /nix/var/nix/profiles
@@ -32,6 +32,7 @@ case "${1:-}" in
   mkdir -p "$U/.cache/rem-apply"
   args+=(
     --new-session
+    --tmpfs /tmp
     --tmpfs "$U"
     --bind "$U/.cache/rem-apply" "$U/.cache"
     --ro-bind "$U/nixos-config" "$U/nixos-config"
@@ -58,7 +59,7 @@ list() { jq -r "$1 // [] | .[]" "$config" | sed "s|^~|$U|"; }
 # inside: use the current generation's store path instead.
 hm_path=$(readlink -f "$U/.local/state/home-manager/gcroots/current-home")/home-path
 
-mkdir -p "$SBX_HOME" "$R/agent-sandbox"
+mkdir -p "$SBX_HOME" "$R/agent-sandbox/tmp"
 bus="$R/agent-sandbox/bus-$$"
 
 # Filtered session bus, one method at a time. No --talk: talking to a name opens every object of
@@ -113,6 +114,10 @@ fi
 exec {wl_close}<&-
 
 args+=(
+  # /tmp shared by every running copy of the sandbox (in the host's runtime dir, emptied at
+  # logout): a second copy of an app finds the first one's socket there, e.g. Antigravity
+  # Desktop's single-instance socket, which also receives antigravity:// login links.
+  --bind "$R/agent-sandbox/tmp" /tmp
   --ro-bind /sys /sys
   --ro-bind-try /run/opengl-driver /run/opengl-driver
   --ro-bind-try /run/opengl-driver-32 /run/opengl-driver-32

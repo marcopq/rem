@@ -18,7 +18,10 @@ rec {
   omarchyVersion = pkgs.lib.removePrefix "v" omarchyNode.original.ref;
 
   agent-guard = pkgs.callPackage ./agent-guard { };
-  agent-sandbox = pkgs.callPackage ./agent-sandbox { inherit hostName rem-cli; };
+  agent-sandbox = pkgs.callPackage ./agent-sandbox {
+    inherit hostName rem-cli;
+    inherit (inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}) antigravity-hub;
+  };
   folio = pkgs.callPackage "${inputs.nixarchy}/pkgs/apps/folio.nix" { };
   omacalc = pkgs.callPackage "${inputs.nixarchy}/pkgs/apps/omacalc.nix" { };
   omarchy-speedtest = pkgs.callPackage "${inputs.nixarchy}/pkgs/apps/omarchy-speedtest.nix" { };

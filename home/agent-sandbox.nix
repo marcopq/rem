@@ -118,6 +118,10 @@ let
         "org.freedesktop.Notifications=org.freedesktop.Notifications.*@/org/freedesktop/Notifications"
         "org.freedesktop.portal.Desktop=org.freedesktop.portal.OpenURI.OpenURI@/org/freedesktop/portal/desktop"
         "org.freedesktop.portal.Desktop=org.freedesktop.DBus.Introspectable.Introspect@/org/freedesktop/portal/desktop"
+        # The desktop's appearance (dark or light, accent color) and the portals' versions, for
+        # apps like Antigravity Desktop.
+        "org.freedesktop.portal.Desktop=org.freedesktop.portal.Settings.*@/org/freedesktop/portal/desktop"
+        "org.freedesktop.portal.Desktop=org.freedesktop.DBus.Properties.Get@/org/freedesktop/portal/desktop"
       ];
       # hyprctl queries it may run (read-only ones only: dispatch can run anything on the host).
       hyprctl.queries = [
@@ -143,6 +147,21 @@ in
     agent-sandbox
     rem-cli # also in home/base.nix; listed so this module stands alone
     pkgs.zed-editor
+  ];
+
+  # Antigravity Desktop, always inside the sandbox (it is not installed on the host). Also opens
+  # its antigravity:// login links: a second copy hands them to the running one.
+  xdg.desktopEntries.antigravity-sandbox = {
+    name = "Antigravity (aislado)";
+    comment = "Antigravity Desktop dentro del contenedor de agentes";
+    exec = "${lib.getExe agent-sandbox} --config ${sandboxConfig} agent-sandbox-seed antigravity %U";
+    icon = "${agent-sandbox.antigravity-hub}/share/icons/hicolor/512x512/apps/antigravity.png";
+    categories = [ "Development" ];
+    mimeType = [ "x-scheme-handler/antigravity" ];
+    settings.StartupWMClass = "Antigravity";
+  };
+  xdg.mimeApps.defaultApplications."x-scheme-handler/antigravity" = [
+    "antigravity-sandbox.desktop"
   ];
 
   # Home Manager's activation (sd-switch) restarts the user units that changed, so a new sandbox
