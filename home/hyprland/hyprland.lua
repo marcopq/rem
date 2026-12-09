@@ -100,6 +100,80 @@ o.rebind("SUPER + SHIFT + RIGHT", "Move column to the right", function()
   move_column("r")
 end)
 
+-- Super+Up/Down, as in Niri: in a scrolling workspace, the window above or below in the column;
+-- past its end, the workspace above or below on this monitor. Workspaces stack downwards in
+-- number order, so Down goes to the next one that exists and, past the last, opens a new empty
+-- one, unless the current one is already empty (that would only leave empty workspaces behind).
+-- Up stops at the first one. Both stay in this monitor's ten (Omarchy's per-monitor block,
+-- default/hypr/monitor-workspaces.lua). Other layouts keep Omarchy's directional focus.
+local SLOTS = o.workspaces.slots
+
+-- The next (step 1) or previous (step -1) workspace of this monitor's block, as a slot.
+local function neighbour_slot(monitor, workspace, step)
+  if not workspace.id then
+    return nil -- a named workspace has no place in the order
+  end
+  local base = o.workspaces.workspace_id(monitor, 1) - 1
+  local slot = workspace.id - base
+  if slot < 1 or slot > SLOTS then
+    return nil -- a guest from an unplugged monitor, outside the block
+  end
+  local best
+  for _, other in ipairs(hl.get_workspaces()) do
+    local other_slot = other.id and other.id - base
+    if other_slot and other_slot >= 1 and other_slot <= SLOTS and (other_slot - slot) * step > 0 then
+      if not best or (other_slot - best) * step < 0 then
+        best = other_slot
+      end
+    end
+  end
+  if not best and step > 0 and workspace.windows > 0 and slot < SLOTS then
+    best = slot + 1 -- past the last one: a new empty workspace
+  end
+  return best
+end
+
+local function focus_vertical(direction)
+  local workspace, monitor = hl.get_active_workspace(), hl.get_active_monitor()
+  if not workspace or workspace.tiled_layout ~= "scrolling" or not monitor then
+    hl.dispatch(hl.dsp.focus({ direction = direction }))
+    return
+  end
+  local step = direction == "d" and 1 or -1
+  local window = hl.get_active_window()
+  local layout = window and window.layout
+  local column = layout and layout.column
+  if column then
+    -- index_in_column counts from 0.
+    local index = layout.index_in_column + step
+    if index >= 0 and index < #column.windows then
+      hl.dispatch(hl.dsp.layout("focus " .. direction))
+      return
+    end
+  end
+  local slot = neighbour_slot(monitor, workspace, step)
+  if slot then
+    o.workspaces.focus(slot)()
+  end
+end
+o.rebind("SUPER + UP", "Window or workspace above", function()
+  focus_vertical("u")
+end)
+o.rebind("SUPER + DOWN", "Window or workspace below", function()
+  focus_vertical("d")
+end)
+
+-- Workspaces slide vertically (Omarchy turns this animation off): a higher number comes from
+-- below, the way Super+Down goes. Same curve and about the speed of Omarchy's window animations.
+-- Before the toggles, so Omarchy's animations switch still turns it off.
+hl.animation({
+  leaf = "workspaces",
+  enabled = true,
+  speed = 3,
+  bezier = "easeOutQuint",
+  style = "slidevert",
+})
+
 -- Super+R: next width (1/4, 1/2, 3/4, full, back to 1/4).
 o.bind("SUPER + R", "Cycle column width", function()
   resize_column("colresize +conf")
