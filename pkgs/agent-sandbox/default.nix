@@ -6,6 +6,7 @@
 # agent-sandbox-seed).
 {
   lib,
+  stdenv,
   symlinkJoin,
   writeShellApplication,
   writers,
@@ -21,8 +22,11 @@
   jq,
   libnotify,
   nix,
+  pkg-config,
   systemd,
-  wayland-proxy-virtwl,
+  wayland,
+  wayland-protocols,
+  wayland-scanner,
   xdg-dbus-proxy,
   zed-editor,
   rem-cli,
@@ -58,6 +62,27 @@ let
   python =
     name: writers.writePython3Bin name { flakeIgnore = [ "E501" ]; } (builtins.readFile ./${name}.py);
 
+  # Makes the sandbox's Wayland socket (C: libwayland and the protocol's generated code).
+  wlSecurityContext = stdenv.mkDerivation {
+    name = "wl-security-context";
+    src = ./wl-security-context.c;
+    dontUnpack = true;
+    nativeBuildInputs = [
+      pkg-config
+      wayland-scanner
+    ];
+    buildInputs = [ wayland ];
+    buildPhase = ''
+      xml=${wayland-protocols}/share/wayland-protocols/staging/security-context/security-context-v1.xml
+      wayland-scanner client-header "$xml" security-context-v1-client-protocol.h
+      wayland-scanner private-code "$xml" security-context-v1-protocol.c
+      $CC -O2 -Wall -Werror -I. -o wl-security-context "$src" security-context-v1-protocol.c \
+        $(pkg-config --cflags --libs wayland-client)
+    '';
+    installPhase = "install -Dm755 wl-security-context $out/bin/wl-security-context";
+    meta.mainProgram = "wl-security-context";
+  };
+
   hyprctlReadonly = python "hyprctl-readonly";
   screenshotd = python "agent-screenshotd";
 
@@ -66,7 +91,6 @@ let
     deps = [
       bubblewrap
       xdg-dbus-proxy
-      wayland-proxy-virtwl
       coreutils
       findutils
       gnused
@@ -80,6 +104,7 @@ let
       inherit hostRepoInside agentRepoInBuild applyUnitPath;
       hyprctlReadonly = lib.getExe hyprctlReadonly;
       screenshotd = lib.getExe screenshotd;
+      wlSecurityContext = lib.getExe wlSecurityContext;
     };
   };
 

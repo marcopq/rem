@@ -39,7 +39,7 @@ case "${1:-}" in
     --setenv PATH "$(dirname "$(command -v git)"):/run/current-system/sw/bin"
     --chdir /
   )
-  exec bwrap "${args[@]}" "$@"
+  exec bwrap "${args[@]}" "$@" {wl_keep}>&-
   ;;
 --config)
   config=${2:?agent-sandbox: --config needs a file}
@@ -72,14 +72,6 @@ while IFS= read -r rule; do dbus_args+=(--call="$rule"); done < <(list .dbus.cal
 xdg-dbus-proxy "${DBUS_SESSION_BUS_ADDRESS:-unix:path=$R/bus}" "$bus" --filter "${dbus_args[@]}" &
 proxy_pid=$!
 
-# Wayland through a proxy that passes only the basic protocols (windows, clipboard, the user's
-# input). Hyprland offers any directly connected client privileged ones too (virtual keyboard and
-# pointer, screen capture), which would let the agent type into the user's windows or read the
-# screen. No GPU buffers (dmabuf) through it.
-wl="$R/agent-sandbox/wayland-$$"
-wayland-proxy-virtwl --wayland-display="$wl" &
-wl_pid=$!
-
 # hyprctl through hyprctl-readonly (only the config's queries), when running under Hyprland.
 sig=${HYPRLAND_INSTANCE_SIGNATURE:-}
 hypr="$R/agent-sandbox/hypr-$$"
@@ -97,11 +89,28 @@ shot="$R/agent-sandbox/screenshot-$$"
 "$screenshotd" "$shot" "$SBX_HOME/tmp" &
 shot_pid=$!
 
-trap 'kill $proxy_pid $wl_pid $hypr_pid $shot_pid 2>/dev/null; rm -f "$bus" "$wl" "$hypr" "$shot"' EXIT
+wl="$R/agent-sandbox/wayland-$$"
+trap 'kill $proxy_pid $hypr_pid $shot_pid 2>/dev/null; rm -f "$bus" "$wl" "$hypr" "$shot"' EXIT
 for _ in $(seq 50); do
-  [ -S "$bus" ] && [ -S "$wl" ] && [ -S "$shot" ] && { [ -z "$hypr_pid" ] || [ -S "$hypr" ]; } && break
+  [ -S "$bus" ] && [ -S "$shot" ] && { [ -z "$hypr_pid" ] || [ -S "$hypr" ]; } && break
   sleep 0.1
 done
+
+# Wayland: a socket Hyprland marks as a sandbox's (wl-security-context). Its clients get windows,
+# input while focused, the clipboard and the GPU (dmabuf), but none of the privileged protocols
+# Hyprland offers other clients (virtual keyboard and pointer, screen capture, other windows),
+# which would let the agent type into the user's windows or read the screen. Hyprland serves it
+# until the pipe below hangs up: its write end is held by this script only (not passed to bwrap),
+# so it closes when the script ends, however it ends.
+exec {wl_keep}<> <(:)
+exec {wl_close}<"/proc/self/fd/$wl_keep"
+wl_args=()
+if [ -n "${WAYLAND_DISPLAY:-}" ] && "$wlSecurityContext" "$wl" "$wl_close" agent-sandbox; then
+  wl_args=(--ro-bind "$wl" "$R/wayland-0" --setenv WAYLAND_DISPLAY wayland-0)
+else
+  echo "agent-sandbox: no Wayland inside the sandbox" >&2
+fi
+exec {wl_close}<&-
 
 args+=(
   --ro-bind /sys /sys
@@ -130,10 +139,10 @@ while IFS= read -r d; do
 done < <(list .mounts.hide)
 
 args+=(
-  # Runtime dir: only the filtered Wayland, session bus and hyprctl, the screenshot socket, and
-  # PipeWire.
+  # Runtime dir: only the sandbox's Wayland, the filtered session bus and hyprctl, the screenshot
+  # socket, and PipeWire.
   --tmpfs "$R" --chmod 0700 "$R"
-  --ro-bind "$wl" "$R/wayland-0"
+  "${wl_args[@]}"
   --ro-bind-try "$R/pipewire-0" "$R/pipewire-0"
   --ro-bind-try "$R/pulse" "$R/pulse"
   --ro-bind "$bus" "$R/bus"
@@ -150,7 +159,6 @@ args+=(
   --setenv PATH "${path:+$path:}$hm_path/bin:/run/current-system/sw/bin"
   --setenv AGENT_SANDBOX_CONFIG "$config"
   --setenv XDG_RUNTIME_DIR "$R"
-  --setenv WAYLAND_DISPLAY wayland-0
   --setenv XDG_SESSION_TYPE wayland --setenv QT_QPA_PLATFORM wayland
   --setenv DBUS_SESSION_BUS_ADDRESS "unix:path=$R/bus"
   --setenv NIXOS_XDG_OPEN_USE_PORTAL 1
@@ -160,4 +168,4 @@ args+=(
   --setenv TERM "${TERM:-xterm-256color}"
   --chdir "$U"
 )
-bwrap "${args[@]}" "$@"
+bwrap "${args[@]}" "$@" {wl_keep}>&-
