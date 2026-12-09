@@ -1,0 +1,157 @@
+# The coding agents' bubblewrap sandbox: its programs, joined into one package. What the sandbox
+# allows (mounts, D-Bus calls, hyprctl queries, PATH, files for the seed) is not built in: it is a
+# JSON file home/agent-sandbox.nix writes and passes with `agent-sandbox --config <file>`.
+# Host side: agent-sandbox, nixos-apply-ui (the nixos-apply user service) and the helpers they
+# start. `passthru.inside`: the commands for the sandbox's PATH (nixos-apply, screenshot,
+# agent-sandbox-seed).
+{
+  lib,
+  symlinkJoin,
+  writeShellApplication,
+  writers,
+  bash,
+  bubblewrap,
+  coreutils,
+  findutils,
+  gawk,
+  git,
+  gnugrep,
+  gnused,
+  grim,
+  jq,
+  libnotify,
+  nix,
+  systemd,
+  wayland-proxy-virtwl,
+  xdg-dbus-proxy,
+  zed-editor,
+  rem-cli,
+  # This host's name (nixosConfigurations.<hostName>, homeConfigurations."marco@<hostName>").
+  hostName,
+}:
+
+let
+  # Where agent-sandbox mounts the user's repo (the agent clone's origin); rem-cli's commands
+  # look for it there.
+  inherit (rem-cli) hostRepoInside;
+  # Where the build sandbox mounts the agent's clone (read-only).
+  agentRepoInBuild = "/run/agent-repo";
+  applyUnitPath = "/org/freedesktop/systemd1/unit/nixos_2dapply_2eservice";
+
+  # A bash script ./<name>.sh with its dependencies on PATH; vars: Nix values set as shell
+  # variables before its text.
+  script =
+    {
+      name,
+      deps,
+      vars ? { },
+      excludeShellChecks ? [ ],
+    }:
+    writeShellApplication {
+      inherit name excludeShellChecks;
+      runtimeInputs = deps;
+      text =
+        lib.concatLines (lib.mapAttrsToList (n: v: "${n}=${lib.escapeShellArg v}") vars)
+        + builtins.readFile ./${name}.sh;
+    };
+  # E501: comments and docs use the repo's 100-column lines.
+  python =
+    name: writers.writePython3Bin name { flakeIgnore = [ "E501" ]; } (builtins.readFile ./${name}.py);
+
+  hyprctlReadonly = python "hyprctl-readonly";
+  screenshotd = python "agent-screenshotd";
+
+  agentSandbox = script {
+    name = "agent-sandbox";
+    deps = [
+      bubblewrap
+      xdg-dbus-proxy
+      wayland-proxy-virtwl
+      coreutils
+      findutils
+      gnused
+      git
+      jq
+      # agent-screenshotd's commands
+      grim
+      libnotify
+    ];
+    vars = {
+      inherit hostRepoInside agentRepoInBuild applyUnitPath;
+      hyprctlReadonly = lib.getExe hyprctlReadonly;
+      screenshotd = lib.getExe screenshotd;
+    };
+  };
+
+  applySwitch = script {
+    name = "nixos-apply-switch";
+    deps = [
+      systemd
+      bash
+    ];
+    excludeShellChecks = [ "SC2016" ]; # the inner script expands its own arguments
+  };
+
+  applyUi = script {
+    name = "nixos-apply-ui";
+    deps = [
+      git
+      coreutils
+      gnused
+      gnugrep
+      gawk
+      systemd
+      nix
+      libnotify
+    ];
+    vars = {
+      inherit hostName agentRepoInBuild;
+      agentSandbox = lib.getExe agentSandbox;
+      applySwitch = lib.getExe applySwitch;
+      zeditor = "${zed-editor}/bin/zeditor";
+      bash = lib.getExe bash;
+    };
+    excludeShellChecks = [
+      "SC2024" # the log is the user's, written by the user
+      "SC2016" # the error notification's script expands its own arguments
+    ];
+  };
+
+  inside = symlinkJoin {
+    name = "agent-sandbox-inside";
+    paths = [
+      (script {
+        name = "nixos-apply";
+        deps = [
+          systemd
+          git
+          coreutils
+        ];
+        vars = { inherit applyUnitPath; };
+      })
+      (script {
+        name = "agent-sandbox-seed";
+        deps = [
+          jq
+          coreutils
+          git
+        ];
+        vars = { inherit hostRepoInside; };
+      })
+      (python "screenshot")
+    ];
+  };
+in
+symlinkJoin {
+  name = "agent-sandbox";
+  paths = [
+    agentSandbox
+    applyUi
+    applySwitch
+    hyprctlReadonly
+    screenshotd
+  ];
+  passthru = { inherit inside; };
+  meta.description = "The coding agents' bubblewrap sandbox";
+  meta.mainProgram = "agent-sandbox";
+}

@@ -31,8 +31,9 @@ home/                     Home Manager for marco: own settings + apps updated wi
   rem-theme.nix             theme (Navy), Qt and GTK settings
   gaming.nix                MangoHud settings
   agents.nix                T3 Code + Claude Code + Antigravity (desktop)
-  agent-sandbox.nix         sandboxed T3 environment + nixos-apply (desktop)
+  agent-sandbox.nix         sandboxed T3 environment + nixos-apply (desktop): what it allows
 pkgs/                     the flake's own packages (Omarchy, Folio, Omasnap)
+  agent-sandbox/            the sandbox's programs (bubblewrap launcher, nixos-apply, helpers)
   rem-cli/                  the user's rem-* commands
   rem-plugins/              rem's shell plugins (rem.*) and their tests
 hosts/                    per host, only what differs from os/default.nix and home/default.nix

@@ -1,6 +1,6 @@
-# Coding agents, the parts that update without a password: T3 Code + Claude Code + Antigravity from
-# numtide/llm-agents.nix and Claude's personal preferences. The guardrails (managed policy,
-# askpass, guard hook) are root-owned in os/agents.nix.
+# Coding agents, the parts that update without a password: T3 Code (pkgs/default.nix), Claude Code
+# and Antigravity from numtide/llm-agents.nix, and Claude's personal preferences. The guardrails
+# (managed policy, askpass, guard hook) are root-owned in os/agents.nix.
 {
   config,
   lib,
@@ -16,17 +16,6 @@ let
   makePluginSkill = "${ownPkgs.omarchySrc}/default/agents/skills/omarchy-make-plugin";
 
   agents = inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system};
-
-  # By default the package puts Codex, Cursor Agent, Grok and OpenCode on T3's PATH too.
-  # Only the wrappers are rebuilt locally; T3 itself still comes from the cache.
-  # T3 finds Antigravity's `agy` on its PATH; a runtime installed from T3's provider settings
-  # would take precedence over this one, so don't install it there.
-  t3code = agents.t3code.override {
-    providerPackages = [
-      agents.claude-code
-      agents.antigravity-cli
-    ];
-  };
 
   # Shared Antigravity defaults for standalone `agy` on the host and inside desktop-aislado.
   # T3 Code overwrites its own profile settings.json, so T3 gets these guards via
@@ -51,13 +40,12 @@ let
   antigravityHooks = ../.agents/hooks.json;
 in
 {
-  # The sandbox (home/agent-sandbox.nix) runs the same T3 server and Antigravity defaults.
-  _module.args.agentT3code = t3code;
+  # The sandbox (home/agent-sandbox.nix) runs the same Antigravity defaults.
   _module.args.antigravitySettingsFile = antigravitySettingsFile;
   _module.args.antigravityHooks = antigravityHooks;
 
   home.packages = [
-    t3code.desktop
+    ownPkgs.t3code.desktop
     # MCP server for Nix lookups, started by the repo's .mcp.json.
     pkgs.mcp-nixos
   ];

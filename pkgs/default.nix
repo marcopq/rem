@@ -18,6 +18,7 @@ rec {
   omarchyVersion = pkgs.lib.removePrefix "v" omarchyNode.original.ref;
 
   agent-guard = pkgs.callPackage ./agent-guard { };
+  agent-sandbox = pkgs.callPackage ./agent-sandbox { inherit hostName rem-cli; };
   folio = pkgs.callPackage "${inputs.nixarchy}/pkgs/apps/folio.nix" { };
   omacalc = pkgs.callPackage "${inputs.nixarchy}/pkgs/apps/omacalc.nix" { };
   omarchy-speedtest = pkgs.callPackage "${inputs.nixarchy}/pkgs/apps/omarchy-speedtest.nix" { };
@@ -40,4 +41,19 @@ rec {
   # rem's Omarchy shell plugins (validated), and `rem-plugins.plugin` to validate external ones.
   rem-plugins = pkgs.callPackage ./rem-plugins { inherit omarchySrc; };
   rem-cli = pkgs.callPackage ./rem-cli { inherit hostName; };
+
+  # T3 Code with only Claude Code and Antigravity's `agy` on its PATH (by default the package adds
+  # Codex, Cursor Agent, Grok and OpenCode too). Only the wrappers are rebuilt locally; T3 itself
+  # still comes from the cache. A runtime installed from T3's provider settings would take
+  # precedence over this `agy`, so don't install it there.
+  t3code =
+    let
+      agents = inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system};
+    in
+    agents.t3code.override {
+      providerPackages = [
+        agents.claude-code
+        agents.antigravity-cli
+      ];
+    };
 }
