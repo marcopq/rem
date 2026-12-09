@@ -27,4 +27,8 @@
       };
     };
   };
+
+  # keyd exits with the signal number on SIGTERM (signal(SIGTERM, exit) in keyd.c), so a
+  # normal stop (every shutdown) was reported as a failure. Real crashes still are.
+  systemd.services.keyd.serviceConfig.SuccessExitStatus = 15;
 }
