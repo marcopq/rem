@@ -1,11 +1,15 @@
 # rem's side of Omarchy's shell (Quickshell): the text size in ~/.config/omarchy/shell.toml, the
-# shell plugins from pkgs/rem-plugins and the settings applied to them, and Omarchy's menu.
-# Imported by home/rem-desktop.nix.
+# shell plugins from pkgs/rem-plugins, and Omarchy's menu. Imported by home/rem-desktop.nix.
 #
 # The layout, ~/.config/omarchy/shell.json, is the shell's own file (the bar, Setup,
 # `omarchy plugin` and `omarchy dock` rewrite it): it is configured from the desktop and saved in
 # ./rem-shell/shell.json with `rem-sync save` (home/rem-sync.nix seeds it from there). Its format
 # is docs/omarchy-shell.md in Omarchy. The saved copy holds, among the rest:
+# - which plugins are on: a rem.* plugin linked here runs only once shell.json lists it (in
+#   bar.layout, like rem.taskbar, or in plugins; enable a new one with `omarchy plugin enable
+#   <id>`, then `rem-sync save`), and the built-ins in disabledPlugins are off
+#   (shell/services/PluginRegistry.qml isEnabled). Off here: omarchy.agents, local-models and
+#   dev-gallery (coding agents use T3 Code), fingerprint, remote-session and battery (a desktop).
 # - idle: screensaver and lock 0 disable each one (shell/plugins/services/idle/Service.qml):
 #   Omarchy's screensaver is not packaged and the screen never locks on idle. The screen still
 #   turns off when idle: services.hypridle in home/hyprland.nix.
@@ -13,12 +17,8 @@
 #   window (DockModel.js normalizeVisibility, DockWindow.qml `present`). The dock plugin stays
 #   enabled: it holds the app grid that Menu > Apps and Super+Alt+Space open (`omarchy.dock apps`).
 #
-# Plugin and dock settings are also applied through Omarchy's own commands by rem-shell-apply,
-# once each (a marker per action in ~/.local/state/rem/applied), so what the user changes
-# afterwards sticks. It runs at login (Omarchy's post-boot hook) and, best-effort, on switch. The
-# shell reloads on every write to shell.json and on any event in ~/.config/omarchy/plugins, so both
-# are only touched when something actually changes; a new version of a plugin restarts the shell
-# (remShellRestart).
+# The shell reloads on every event in ~/.config/omarchy/plugins, so plugin links are only touched
+# when something actually changes; a new version of a plugin restarts the shell (remShellRestart).
 {
   config,
   lib,
@@ -34,28 +34,6 @@ let
   # `ownPkgs.rem-plugins.plugin inputs.<name>` (a flake input with `flake = false`).
   plugins = lib.attrValues ownPkgs.rem-plugins.plugins;
 
-  # Plugins irrelevant to this desktop (coding agents use T3 Code; no laptop battery/fingerprint).
-  disabledPlugins = [
-    "omarchy.agents"
-    "omarchy.local-models"
-    "omarchy.dev-gallery"
-    "omarchy.fingerprint"
-    "omarchy.remote-session"
-    "omarchy.battery"
-  ];
-
-  # The dock is off: the bar's taskbar replaces it (see the header).
-  dockVisibility = "off";
-
-  # What rem-shell-apply runs, each once (pkgs/rem-cli/rem-shell-apply.sh): enable rem's plugins,
-  # disable the unwanted built-ins, hide the dock. A new entry is applied on the next switch or
-  # login; deleting its marker applies it again.
-  actions =
-    map (drv: "enable:${drv.id}") plugins
-    ++ map (id: "disable:${id}") disabledPlugins
-    ++ [ "dock-visibility:${dockVisibility}" ];
-  apply = "${ownPkgs.rem-cli}/bin/rem-shell-apply";
-
   # The user's override over the theme's shell.toml, watched live. `omarchy display text size`
   # rewrites only its `[font] base-size`, keeping the rest. `body` is the shell's normal text, also
   # the bar's clock, workspace numbers and rem.taskbar's app name (upstream 12, from base-size).
@@ -63,7 +41,6 @@ let
     [font]
     body = 14
   '';
-  markerDir = "${config.xdg.stateHome}/rem/applied";
 
   pluginDir = "${config.xdg.configHome}/omarchy/plugins";
   # Outside pluginDir, which the shell watches.
@@ -89,7 +66,7 @@ in
   # Links each plugin as pluginDir/<id> (a home.file link would be rewritten every generation,
   # reloading every plugin). Reconcile only: a right link is left alone, a real directory or file
   # there (a plugin being developed, or one from `omarchy plugin add`) is the user's, and links
-  # of plugins no longer declared are removed, with their `enable:` marker.
+  # of plugins no longer declared are removed.
   home.activation.remShellPlugins = lib.hm.dag.entryAfter [ "remSyncSeed" ] ''
     # Activation is one bash script: every variable here is prefixed to keep it apart.
     remShellPlugins_pluginDir=${lib.escapeShellArg pluginDir}
@@ -114,8 +91,6 @@ in
         [ -n "$remShellPlugins_old" ] || continue
         if ! grep -qxF -- "$remShellPlugins_old" <<<"$remShellPlugins_declared" && [ -L "$remShellPlugins_pluginDir/$remShellPlugins_old" ]; then
           run rm -f "$remShellPlugins_pluginDir/$remShellPlugins_old"
-          # So declaring it again enables it again.
-          run rm -f ${lib.escapeShellArg markerDir}/"enable:$remShellPlugins_old"
         fi
       done <"$remShellPlugins_managedList"
     fi
@@ -124,18 +99,9 @@ in
     fi
   '';
 
-  # Best-effort: only with the shell running, and a failure never stops the switch (the login
-  # hook below tries again).
-  home.activation.remShellApply = lib.hm.dag.entryAfter [ "remShellPlugins" ] ''
-    if [ -z "''${DRY_RUN:-}" ]; then
-      ${pkgs.coreutils}/bin/timeout 120 ${apply} ${lib.escapeShellArgs actions} ||
-        echo "remShellApply: not every shell setting was applied; the next login tries again" >&2
-    fi
-  '';
-
   # A replaced plugin needs a shell restart: its reload (on any change in pluginDir) would get the
   # old code back from Qt's cache (see qmlCache). The cache is only a speed-up; Qt rebuilds it.
-  home.activation.remShellRestart = lib.hm.dag.entryAfter [ "remShellApply" ] ''
+  home.activation.remShellRestart = lib.hm.dag.entryAfter [ "remShellPlugins" ] ''
     if [ -n "$remShellPluginsReplaced" ]; then
       run rm -rf ${lib.escapeShellArg qmlCache}
       if [ -z "''${DRY_RUN:-}" ] && /run/current-system/sw/bin/omarchy-shell shell ping >/dev/null 2>&1; then
@@ -143,11 +109,5 @@ in
         /run/current-system/sw/bin/omarchy-restart-shell >/dev/null 2>&1 || true
       fi
     fi
-  '';
-
-  # Omarchy's autostart runs `omarchy-hook post-boot` at login, which runs each file here with
-  # bash. --wait: the shell may still be starting.
-  xdg.configFile."omarchy/hooks/post-boot.d/rem-shell-apply".text = ''
-    exec ${apply} --wait ${lib.escapeShellArgs actions}
   '';
 }

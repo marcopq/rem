@@ -4,7 +4,8 @@
 #
 # Files the desktop itself rewrites are only seeded (remLib.seedFile, ./lib.nix): copied once when
 # missing, so changes made in the desktop survive `nh home switch`. Delete one to get the default
-# back. Those listed in ./rem-sync.nix are seeded from the copy saved in this repo (`rem-sync`).
+# back. Those listed in ./rem-sync.nix are seeded from the copy saved in this repo: use
+# `rem-sync restore` for them instead.
 {
   config,
   lib,

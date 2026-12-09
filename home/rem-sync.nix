@@ -3,7 +3,9 @@
 # `rem-sync save` (pkgs/rem-cli/rem-sync.sh). Each one is seeded from that copy when missing, so
 # a new install starts as saved; after that the desktop's file is the user's and is never
 # overwritten by a switch. `rem-sync` shows what changed since the last save and `rem-sync
-# restore` puts the saved copy back. Imported by home/rem-desktop.nix.
+# restore` puts the saved copy back. Never delete shell.json while the shell runs to get it
+# seeded again: the shell falls back to Omarchy's defaults and, as soon as a widget saves a
+# setting, writes them over the new seed (seen 2026-12-08). Imported by home/rem-desktop.nix.
 {
   config,
   lib,
