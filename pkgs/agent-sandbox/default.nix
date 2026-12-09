@@ -3,9 +3,10 @@
 # JSON file home/agent-sandbox.nix writes and passes with `agent-sandbox --config <file>`.
 # Host side: agent-sandbox, rem-apply-ui (the rem-apply user service) and the helpers they
 # start. `passthru.inside`: the commands for the sandbox's PATH (rem-apply, screenshot,
-# agent-sandbox-seed, antigravity, a systemctl that works there).
+# agent-sandbox-seed, antigravity, a systemctl that works there). `passthru.tests`: ./tests.
 {
   lib,
+  callPackage,
   stdenv,
   symlinkJoin,
   writeShellApplication,
@@ -144,6 +145,18 @@ let
     ];
   };
 
+  seed = script {
+    name = "agent-sandbox-seed";
+    deps = [
+      jq
+      coreutils
+      git
+      util-linux
+    ];
+    vars = { inherit hostRepoInside; };
+  };
+  screenshot = python "screenshot";
+
   inside = symlinkJoin {
     name = "agent-sandbox-inside";
     paths = [
@@ -156,17 +169,8 @@ let
         ];
         vars = { inherit applyUnitPath; };
       })
-      (script {
-        name = "agent-sandbox-seed";
-        deps = [
-          jq
-          coreutils
-          git
-          util-linux
-        ];
-        vars = { inherit hostRepoInside; };
-      })
-      (python "screenshot")
+      seed
+      screenshot
       (script {
         name = "systemctl";
         deps = [ coreutils ];
@@ -176,6 +180,16 @@ let
         deps = [ coreutils ];
         vars.antigravityHub = lib.getExe antigravity-hub;
       })
+    ];
+  };
+
+  tests = callPackage ./tests {
+    inherit hostRepoInside agentHomeInBuild;
+    programs = [
+      agentSandbox
+      screenshotd
+      screenshot
+      seed
     ];
   };
 in
@@ -188,7 +202,7 @@ symlinkJoin {
     hyprctlReadonly
     screenshotd
   ];
-  passthru = { inherit inside antigravity-hub; };
+  passthru = { inherit inside antigravity-hub tests; };
   meta.description = "The coding agents' bubblewrap sandbox";
   meta.mainProgram = "agent-sandbox";
 }

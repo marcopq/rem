@@ -12,6 +12,10 @@ Rules for this folder, which holds every package the flake builds itself.
   from Nix (like the host name) are passed there as `vars`, not written into the script. Menus,
   keybindings and agents call commands by their `rem-*` name. Exception: `rem-apply` and its
   helpers belong to the agent sandbox and live in `pkgs/agent-sandbox/`.
+- A package with code keeps its tests in `pkgs/<name>/tests/` and exposes them as
+  `passthru.tests`; `nix flake check` runs them under the package's name, only when the package
+  changes (`rem-plugins` runs them inside each plugin's build instead). Each test guards a
+  failure that really happened, and says which.
 - Prefer Omarchy's existing scripts and shell pieces (e.g. `omarchy-notification-send`,
   `omarchy-menu-select`) over writing our own; write a `rem-*` only when Omarchy has nothing, or
   when a new script is a better solution on Nix.

@@ -117,6 +117,10 @@
       # Each of rem's shell plugins, validated (pkgs/rem-plugins).
       // nixpkgs.lib.mapAttrs' (
         id: drv: nixpkgs.lib.nameValuePair "rem-plugin-${id}" drv
-      ) ownPkgs.rem-plugins.plugins;
+      ) ownPkgs.rem-plugins.plugins
+      # Each package's own tests (`passthru.tests`), under the package's name.
+      // nixpkgs.lib.concatMapAttrs (
+        name: pkg: nixpkgs.lib.optionalAttrs (pkg ? tests) { ${name} = pkg.tests; }
+      ) ownPkgs;
     };
 }
