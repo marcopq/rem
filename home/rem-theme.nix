@@ -1,8 +1,9 @@
-# rem's look: the current Omarchy theme (fixed to Navy, pkgs/omarchy-theme), qtengine's config and
-# GTK's settings. Imported by home/rem-desktop.nix.
+# rem's look: the current Omarchy theme (fixed to Navy, pkgs/omarchy-theme), qtengine's config, GTK's
+# settings and the cursor. Imported by home/rem-desktop.nix.
 {
   config,
   lib,
+  pkgs,
   ownPkgs,
   remLib,
   ...
@@ -26,13 +27,29 @@ in
     }
   );
 
+  # GNOME's cursor (Omarchy sets only the size, 24, and installs adwaita-cursors on Arch). Also
+  # the `default` theme in ~/.icons and ~/.local/share/icons: Hyprland, XWayland apps and
+  # containers like Steam's, which ignore XCURSOR_THEME, fall back to it.
+  home.pointerCursor = {
+    enable = true;
+    name = "Adwaita";
+    package = pkgs.adwaita-icon-theme;
+    size = 24;
+  };
+
   # GTK as omarchy-theme-set-gnome leaves it for a dark theme: Adwaita-dark (GTK 3), dark
   # libadwaita, Adwaita icons. Plus the cursor.
   dconf.settings."org/gnome/desktop/interface" = {
     color-scheme = "prefer-dark";
     gtk-theme = "Adwaita-dark";
     icon-theme = "Adwaita";
-    cursor-theme = "Bibata-Modern-Classic";
-    cursor-size = 24;
+    cursor-theme = config.home.pointerCursor.name;
+    cursor-size = config.home.pointerCursor.size;
+    # Middle-click pastes the selection (Omarchy: install/user/first-run/gtk-primary-paste.sh).
+    gtk-enable-primary-paste = true;
   };
+
+  # No buttons in GTK header bars: windows are closed and moved with keybindings
+  # (Omarchy: install/user/first-run/gtk-window-buttons.sh).
+  dconf.settings."org/gnome/desktop/wm/preferences".button-layout = ":";
 }

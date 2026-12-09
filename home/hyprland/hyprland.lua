@@ -232,9 +232,6 @@ o.window("^(steam_app_\\d+|steam_proton)$", { workspace = "emptyn" })
 o.bind("SUPER + SHIFT + Q", "Calculator", "omacalc")
 o.bind("XF86Calculator", "Calculator", "omacalc")
 
--- The cursor theme os/hyprland.nix installs (GTK gets it from dconf, home/rem-theme.nix).
-hl.env("XCURSOR_THEME", "Bibata-Modern-Classic")
-
 -- Omarchy's runtime toggles (gaps, animations...) and saved workspace layouts.
 require("default.hypr.toggles")
 
