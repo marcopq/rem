@@ -23,6 +23,7 @@
   nix,
   pkg-config,
   systemd,
+  util-linux,
   wayland,
   wayland-protocols,
   wayland-scanner,
@@ -161,6 +162,7 @@ let
           jq
           coreutils
           git
+          util-linux
         ];
         vars = { inherit hostRepoInside; };
       })

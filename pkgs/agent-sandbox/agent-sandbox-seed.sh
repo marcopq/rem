@@ -8,16 +8,22 @@
 config=${AGENT_SANDBOX_CONFIG:?agent-sandbox-seed: run it inside agent-sandbox}
 seed() { jq -r ".seed.$1" "$config"; }
 
+# One seed at a time: two copies of the sandbox may start together (T3's server, Antigravity).
+# The lock is released before the command runs.
+exec {lock}>"$HOME/.agent-sandbox-seed.lock"
+flock "$lock"
+
 # Merges the JSON file $2 into the settings file $1, creating it if missing.
 merge() {
-  local target=$1 source=$2
+  local target=$1 source=$2 tmp
   mkdir -p "$(dirname "$target")"
   [ -s "$target" ] || echo '{}' >"$target"
-  if jq -s '.[0] * .[1]' "$target" "$source" >"$target.new"; then
-    chmod --reference="$target" "$target.new"
-    mv -f "$target.new" "$target"
+  tmp=$(mktemp "$target.XXXXXX")
+  if jq -s '.[0] * .[1]' "$target" "$source" >"$tmp" &&
+    chmod --reference="$target" "$tmp" && mv -f "$tmp" "$target"; then
+    :
   else
-    rm -f "$target.new"
+    rm -f "$tmp"
     echo "agent-sandbox-seed: invalid $target, left as is" >&2
   fi
 }
@@ -34,4 +40,5 @@ chmod 600 "$agy"
 if [ ! -e "$HOME/nixos-config/.git" ]; then
   git clone --quiet --no-hardlinks "$hostRepoInside" "$HOME/nixos-config"
 fi
+exec {lock}>&-
 exec "$@"
