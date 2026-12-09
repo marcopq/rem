@@ -101,6 +101,14 @@ in
   systemd.packages = [ ownPkgs.omarchy ];
   systemd.user.timers.omarchy-clock-resync.wantedBy = [ "graphical-session.target" ];
 
+  # The power button opens Omarchy's system menu (its XF86PowerOff binding) instead of powering
+  # off (Omarchy: etc/systemd/logind.conf.d/10-ignore-power-button.conf).
+  services.logind.settings.Login.HandlePowerKey = "ignore";
+  # Shutdown waits 5s (system) and 2s (user session) for a unit that ignores SIGTERM, not 90s
+  # (Omarchy: etc/systemd/{system,user}.conf.d/10-faster-shutdown.conf).
+  systemd.settings.Manager.DefaultTimeoutStopSec = "5s";
+  systemd.user.settings.Manager.DefaultTimeoutStopSec = "2s";
+
   # Login manager: greetd with Omarchy's login screen (Hyprland + the Quickshell greeter, run as
   # `greeter`) for marco, with the Spanish layout and the Navy theme's colours.
   # It starts Hyprland through UWSM. Logging in with the password (no autologin) is what unlocks
