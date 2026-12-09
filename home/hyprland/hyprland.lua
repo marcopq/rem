@@ -100,16 +100,17 @@ o.rebind("SUPER + SHIFT + RIGHT", "Move column to the right", function()
   move_column("r")
 end)
 
--- Super+Up/Down, as in Niri: in a scrolling workspace, the window above or below in the column;
--- past its end, the workspace above or below on this monitor. Workspaces stack downwards in
--- number order, so Down goes to the next one that exists and, past the last, opens a new empty
--- one, unless the current one is already empty (that would only leave empty workspaces behind).
--- Up stops at the first one. Both stay in this monitor's ten (Omarchy's per-monitor block,
--- default/hypr/monitor-workspaces.lua). Other layouts keep Omarchy's directional focus.
+-- Super+Up/Down and Super+Shift+Up/Down, as in Niri: in a scrolling workspace, within the
+-- column first; past its end, the workspace above or below on this monitor. Workspaces stack
+-- downwards in number order and both stay in this monitor's ten (Omarchy's per-monitor block,
+-- default/hypr/monitor-workspaces.lua). Up stops at the first one; Down, past the last one, opens
+-- a new empty one, unless that would only leave an empty workspace behind. Floating windows and
+-- other layouts keep Omarchy's directional focus and swap.
 local SLOTS = o.workspaces.slots
 
--- The next (step 1) or previous (step -1) workspace of this monitor's block, as a slot.
-local function neighbour_slot(monitor, workspace, step)
+-- The next (step 1) or previous (step -1) workspace of this monitor's block, as a slot. Past the
+-- last one, a new empty one when `can_open`.
+local function neighbour_slot(monitor, workspace, step, can_open)
   if not workspace.id then
     return nil -- a named workspace has no place in the order
   end
@@ -127,33 +128,42 @@ local function neighbour_slot(monitor, workspace, step)
       end
     end
   end
-  if not best and step > 0 and workspace.windows > 0 and slot < SLOTS then
-    best = slot + 1 -- past the last one: a new empty workspace
+  if not best and step > 0 and can_open and slot < SLOTS then
+    best = slot + 1
   end
   return best
 end
 
-local function focus_vertical(direction)
+-- The scrolling workspace and the active window's place in its column, or nil in other layouts.
+-- `inside` is whether the column has another window in that direction.
+local function scrolling_place(direction)
   local workspace, monitor = hl.get_active_workspace(), hl.get_active_monitor()
   if not workspace or workspace.tiled_layout ~= "scrolling" or not monitor then
-    hl.dispatch(hl.dsp.focus({ direction = direction }))
-    return
+    return nil
   end
   local step = direction == "d" and 1 or -1
   local window = hl.get_active_window()
   local layout = window and window.layout
   local column = layout and layout.column
-  if column then
-    -- index_in_column counts from 0.
-    local index = layout.index_in_column + step
-    if index >= 0 and index < #column.windows then
-      hl.dispatch(hl.dsp.layout("focus " .. direction))
-      return
+  -- index_in_column counts from 0.
+  local index = column and layout.index_in_column + step
+  local inside = index ~= nil and index >= 0 and index < #column.windows
+  return { workspace = workspace, monitor = monitor, step = step, window = window, inside = inside }
+end
+
+-- Super+Up/Down: the window above or below, then the workspace (a new one only from a workspace
+-- with windows).
+local function focus_vertical(direction)
+  local place = scrolling_place(direction)
+  if not place then
+    hl.dispatch(hl.dsp.focus({ direction = direction }))
+  elseif place.inside then
+    hl.dispatch(hl.dsp.layout("focus " .. direction))
+  else
+    local slot = neighbour_slot(place.monitor, place.workspace, place.step, place.workspace.windows > 0)
+    if slot then
+      o.workspaces.focus(slot)()
     end
-  end
-  local slot = neighbour_slot(monitor, workspace, step)
-  if slot then
-    o.workspaces.focus(slot)()
   end
 end
 o.rebind("SUPER + UP", "Window or workspace above", function()
@@ -161,6 +171,28 @@ o.rebind("SUPER + UP", "Window or workspace above", function()
 end)
 o.rebind("SUPER + DOWN", "Window or workspace below", function()
   focus_vertical("d")
+end)
+
+-- Super+Shift+Up/Down: swap with the window above or below, then move to the workspace and follow
+-- the window (a new one only when other windows stay behind).
+local function move_vertical(direction)
+  local place = scrolling_place(direction)
+  if not place or not place.window or place.window.floating or place.inside then
+    hl.dispatch(hl.dsp.window.swap({ direction = direction }))
+    -- Hyprland sends no event for a swap within a workspace; rem's taskbar reorders on request.
+    hl.exec_cmd("omarchy-shell -q rem.taskbar refresh")
+  else
+    local slot = neighbour_slot(place.monitor, place.workspace, place.step, place.workspace.windows > 1)
+    if slot then
+      o.workspaces.move_window(slot)()
+    end
+  end
+end
+o.rebind("SUPER + SHIFT + UP", "Move window up or to the workspace above", function()
+  move_vertical("u")
+end)
+o.rebind("SUPER + SHIFT + DOWN", "Move window down or to the workspace below", function()
+  move_vertical("d")
 end)
 
 -- Workspaces slide vertically (Omarchy turns this animation off): a higher number comes from
