@@ -17,7 +17,7 @@ for n in $(seq 20); do
     if [ "$fresh" = false ]; then agent-sandbox-seed true; fi
     pids=()
     for _ in 1 2 3; do
-      agent-sandbox-seed true 2>/dev/null &
+      agent-sandbox-seed true &
       pids+=($!)
     done
     for p in "${pids[@]}"; do wait "$p" || { echo "a seed failed in $HOME" >&2; exit 1; }; done

@@ -184,11 +184,10 @@ let
   };
 
   tests = callPackage ./tests {
-    inherit hostRepoInside agentHomeInBuild;
+    inherit hostRepoInside agentRepoInBuild;
     programs = [
       agentSandbox
       screenshotd
-      screenshot
       seed
     ];
   };

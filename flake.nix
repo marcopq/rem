@@ -118,9 +118,12 @@
       // nixpkgs.lib.mapAttrs' (
         id: drv: nixpkgs.lib.nameValuePair "rem-plugin-${id}" drv
       ) ownPkgs.rem-plugins.plugins
-      # Each package's own tests (`passthru.tests`), under the package's name.
+      # Each package's own tests (pkgs/<name>/tests, its `passthru.tests`), under its name.
       // nixpkgs.lib.concatMapAttrs (
-        name: pkg: nixpkgs.lib.optionalAttrs (pkg ? tests) { ${name} = pkg.tests; }
+        name: pkg:
+        nixpkgs.lib.optionalAttrs (builtins.pathExists ./pkgs/${name}/tests/default.nix) {
+          ${name} = pkg.tests;
+        }
       ) ownPkgs;
     };
 }
