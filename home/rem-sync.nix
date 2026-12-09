@@ -14,27 +14,36 @@
 }:
 
 let
-  # The file under ~ = its saved copy, relative to the repo's root.
+  # The file under ~ = its saved copy (`saved`, relative to the repo's root) and, for a file whose
+  # reader does not watch it, the command `rem-sync restore` runs after putting it back (`reload`).
   files = {
     # Omarchy's shell: the bar, the dock, idle and the disabled plugins (see home/rem-shell.nix).
-    ".config/omarchy/shell.json" = "home/rem-shell/shell.json";
+    ".config/omarchy/shell.json".saved = "home/rem-shell/shell.json";
+    # The shell's text size over the theme's (see home/rem-shell.nix).
+    ".config/omarchy/shell.toml".saved = "home/rem-shell/shell.toml";
+    # The keyboard layout Omarchy's Hyprland config reads (default/hypr/keyboard.lua). Omarchy's
+    # keyboard settings rewrite it and reload Hyprland, which reads it only then.
+    ".config/omarchy/keyboard-layouts" = {
+      saved = "home/hyprland/keyboard-layouts";
+      reload = "/run/current-system/sw/bin/hyprctl reload";
+    };
   };
 in
 {
   home.activation.remSyncSeed = lib.hm.dag.entryAfter [ "linkGeneration" ] (
     lib.concatStrings (
       lib.mapAttrsToList (
-        target: saved:
+        target: file:
         remLib.seedFile {
           target = "${config.home.homeDirectory}/${target}";
-          source = ../. + "/${saved}";
+          source = ../. + "/${file.saved}";
         }
       ) files
     )
   );
 
-  # The list rem-sync reads: one "<file under ~>\t<saved copy>" line each.
+  # The list rem-sync reads: one "<file under ~>\t<saved copy>\t<reload command>" line each.
   xdg.configFile."rem/sync-files".text = lib.concatLines (
-    lib.mapAttrsToList (target: saved: "${target}\t${saved}") files
+    lib.mapAttrsToList (target: file: "${target}\t${file.saved}\t${file.reload or ""}") files
   );
 }

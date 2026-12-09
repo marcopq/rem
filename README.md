@@ -60,10 +60,10 @@ nix flake check           # run before committing
 
 - Files the desktop rewrites itself (the shell's layout, keyboard layout, foot's config, …) are
   only seeded: changes made in the desktop survive a rebuild. Delete one to get the default back.
-  Those in `home/rem-sync.nix` (the shell's layout) are seeded from a copy in the repo:
-  `rem-sync` shows what changed on the desktop, `rem-sync save` saves it to the repo (then
-  commit), `rem-sync restore` drops unsaved changes. Don't delete `shell.json` while the shell
-  runs: the shell writes Omarchy's defaults over the new seed.
+  Those in `home/rem-sync.nix` (the shell's layout and text size, the keyboard layout) are
+  seeded from a copy in the repo: `rem-sync` shows what changed on the desktop, `rem-sync save`
+  saves it to the repo (then commit), `rem-sync restore` drops unsaved changes. Don't delete
+  `shell.json` while the shell runs: the shell writes Omarchy's defaults over the new seed.
 - Root for coding agents goes through `pkexec`: Omarchy's password prompt shows the command and
   which agent asked.
 

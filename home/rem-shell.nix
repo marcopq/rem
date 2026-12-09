@@ -1,5 +1,5 @@
-# rem's side of Omarchy's shell (Quickshell): the text size in ~/.config/omarchy/shell.toml, the
-# shell plugins from pkgs/rem-plugins, and Omarchy's menu. Imported by home/rem-desktop.nix.
+# rem's side of Omarchy's shell (Quickshell): the shell plugins from pkgs/rem-plugins and Omarchy's
+# menu. Imported by home/rem-desktop.nix.
 #
 # The layout, ~/.config/omarchy/shell.json, is the shell's own file (the bar, Setup,
 # `omarchy plugin` and `omarchy dock` rewrite it): it is configured from the desktop and saved in
@@ -17,14 +17,17 @@
 #   window (DockModel.js normalizeVisibility, DockWindow.qml `present`). The dock plugin stays
 #   enabled: it holds the app grid that Menu > Apps and Super+Alt+Space open (`omarchy.dock apps`).
 #
+# The text size, ~/.config/omarchy/shell.toml (the user's override over the theme's, watched
+# live), is kept the same way in ./rem-shell/shell.toml. `omarchy display text size` rewrites only
+# its `[font] base-size`, keeping the rest. `body = 14` is the shell's normal text, also the bar's
+# clock, workspace numbers and rem.taskbar's app name (upstream 12, from base-size).
+#
 # The shell reloads on every event in ~/.config/omarchy/plugins, so plugin links are only touched
 # when something actually changes; a new version of a plugin restarts the shell (remShellRestart).
 {
   config,
   lib,
-  pkgs,
   ownPkgs,
-  remLib,
   ...
 }:
 
@@ -33,14 +36,6 @@ let
   # The plugins linked into ~/.config/omarchy/plugins. An external one is
   # `ownPkgs.rem-plugins.plugin inputs.<name>` (a flake input with `flake = false`).
   plugins = lib.attrValues ownPkgs.rem-plugins.plugins;
-
-  # The user's override over the theme's shell.toml, watched live. `omarchy display text size`
-  # rewrites only its `[font] base-size`, keeping the rest. `body` is the shell's normal text, also
-  # the bar's clock, workspace numbers and rem.taskbar's app name (upstream 12, from base-size).
-  shellTomlSeedFile = pkgs.writeText "shell.toml" ''
-    [font]
-    body = 14
-  '';
 
   pluginDir = "${config.xdg.configHome}/omarchy/plugins";
   # Outside pluginDir, which the shell watches.
@@ -55,13 +50,6 @@ in
     source = ./rem-shell/omarchy-menu.jsonc;
     onChange = "/run/current-system/sw/bin/omarchy-menu refresh 2>/dev/null || true";
   };
-
-  home.activation.remShellToml = lib.hm.dag.entryAfter [ "linkGeneration" ] (
-    remLib.seedFile {
-      target = "${config.xdg.configHome}/omarchy/shell.toml";
-      source = shellTomlSeedFile;
-    }
-  );
 
   # Links each plugin as pluginDir/<id> (a home.file link would be rewritten every generation,
   # reloading every plugin). Reconcile only: a right link is left alone, a real directory or file

@@ -2,8 +2,9 @@
 # Usage: rem-sync [diff|save|restore]
 # diff (the default) shows what changed on the desktop since the last save; save copies the
 # desktop's files into the repo (commit them when you want); restore puts the saved copies back on
-# the desktop, dropping unsaved changes. The files are listed in ~/.config/rem/sync-files
-# (home/rem-sync.nix). The repo is $NH_FLAKE, default ~/nixos-config.
+# the desktop, dropping unsaved changes, and runs the file's reload command if it has one. The
+# files are listed in ~/.config/rem/sync-files (home/rem-sync.nix). The repo is $NH_FLAKE, default
+# ~/nixos-config.
 repo="${NH_FLAKE:-$HOME/nixos-config}"
 list="${XDG_CONFIG_HOME:-$HOME/.config}/rem/sync-files"
 action="${1:-diff}"
@@ -33,7 +34,7 @@ replace() {
 }
 
 status=0
-while IFS=$'\t' read -r target saved; do
+while IFS=$'\t' read -r target saved reload; do
   [ -n "$target" ] || continue
   live="$HOME/$target"
   copy="$repo/$saved"
@@ -62,6 +63,9 @@ while IFS=$'\t' read -r target saved; do
       [ -e "$copy" ] || { echo "rem-sync: $saved does not exist; nothing to restore" >&2 && status=1 && continue; }
       replace "$live" <"$copy"
       echo "$live: restored from $saved"
+      if [ -n "$reload" ] && ! bash -c "$reload" </dev/null >/dev/null; then
+        echo "rem-sync: '$reload' failed; the change applies on the next login" >&2 && status=1
+      fi
       ;;
   esac
 done <"$list"
