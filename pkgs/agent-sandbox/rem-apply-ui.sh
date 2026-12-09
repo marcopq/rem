@@ -1,13 +1,13 @@
-# nixos-apply-ui: host side of nixos-apply (the nixos-apply user service). Copies the agent's last
+# rem-apply-ui: host side of rem-apply (the rem-apply user service). Copies the agent's last
 # commit into the user's repo as branch `agente` (git bundle), builds exactly that commit (system and
 # Home Manager) in a minimal sandbox, asks through Omarchy's notifications (buttons), shows the
 # summary and the change in Zed, and gets root through pkexec (Omarchy's polkit prompt). Ends with a
 # RESULT= line in the journal, where the client reads it with the rest of the output.
-# Usage: nixos-apply-ui
+# Usage: rem-apply-ui
 # Set by default.nix: $hostName, $agentSandbox, $applySwitch, $agentRepoInBuild, $zeditor, $bash.
 
 repo=$HOME/nixos-config
-state=$HOME/.local/state/nixos-apply
+state=$HOME/.local/state/rem-apply
 wt=$state/review # the user's review checkout (git worktree of the user's repo)
 log=$state/log
 title="Cambios del agente"
@@ -38,7 +38,7 @@ fail() {
   cp "$log" "$state/error.log"
   systemd-run --user --collect --quiet "$bash" -c '
     [ "$(notify-send --app-name="$1" --urgency=critical --wait --action=log="Ver registro" "$1" "$2")" = log ] &&
-      exec "$4" "$3"' nixos-apply-error "$title" "$1" "$state/error.log" "$zeditor" || true
+      exec "$4" "$3"' rem-apply-error "$title" "$1" "$state/error.log" "$zeditor" || true
   exit 1
 }
 cleanup() {

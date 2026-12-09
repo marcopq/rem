@@ -2,7 +2,7 @@
 # Usage: agent-sandbox --config <file> <command> [args...] | agent-sandbox --build <command> [args...]
 # --config: the sandbox home/agent-sandbox.nix describes in <file> (JSON: label, PATH, mounts,
 #   D-Bus calls, hyprctl queries, files for agent-sandbox-seed).
-# --build: minimal sandbox used by nixos-apply on the host: no D-Bus, display or GPU, an empty
+# --build: minimal sandbox used by rem-apply on the host: no D-Bus, display or GPU, an empty
 #   $HOME (plus a build cache), the user's repo and the agent's clone read-only.
 # Set by default.nix: $hostRepoInside, $agentRepoInBuild, $applyUnitPath, $hyprctlReadonly,
 # $screenshotd.
@@ -29,11 +29,11 @@ args=(
 case "${1:-}" in
 --build)
   shift
-  mkdir -p "$U/.cache/nixos-apply"
+  mkdir -p "$U/.cache/rem-apply"
   args+=(
     --new-session
     --tmpfs "$U"
-    --bind "$U/.cache/nixos-apply" "$U/.cache"
+    --bind "$U/.cache/rem-apply" "$U/.cache"
     --ro-bind "$U/nixos-config" "$U/nixos-config"
     --ro-bind-try "$SBX_HOME/nixos-config" "$agentRepoInBuild"
     --setenv PATH "$(dirname "$(command -v git)"):/run/current-system/sw/bin"
@@ -62,7 +62,7 @@ mkdir -p "$SBX_HOME" "$R/agent-sandbox"
 bus="$R/agent-sandbox/bus-$$"
 
 # Filtered session bus, one method at a time. No --talk: talking to a name opens every object of
-# the process that owns it (e.g. the shell's own interfaces). Starting nixos-apply and reading its
+# the process that owns it (e.g. the shell's own interfaces). Starting rem-apply and reading its
 # job are always allowed; the rest comes from the config.
 dbus_args=(
   --call="org.freedesktop.systemd1=org.freedesktop.systemd1.Unit.Start@$applyUnitPath"

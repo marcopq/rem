@@ -10,7 +10,7 @@
 # inside the sandbox, and it stops 10 minutes after the last connection closes.
 # Pair the T3 app once with `t3 pair` run inside the sandbox (port 3775 -> 3774 in the link).
 #
-# Applying a config change: `nixos-apply` (inside) starts the user service of the same name. On the
+# Applying a config change: `rem-apply` (inside) starts the user service of the same name. On the
 # host it copies the agent's last commit into the user's repo as branch `agente` (git bundle),
 # builds exactly that commit (system and Home Manager) in a minimal sandbox and asks the user in an
 # Omarchy notification (review in Zed with a summary of installed programs, apply, cancel).
@@ -66,16 +66,16 @@ let
 
     1. Start with `git pull --rebase`, so you work on the user's latest config.
     2. Make the change and run `rem-build` (formats, checks and builds the configuration).
-    3. Commit it. `nixos-apply` only applies committed changes.
+    3. Commit it. `rem-apply` only applies committed changes.
     4. Summarize for the user what changes and why.
-    5. Run `nixos-apply`. The user reviews the change (a notification, then Zed), may edit it, and
+    5. Run `rem-apply`. The user reviews the change (a notification, then Zed), may edit it, and
        types the password if the system changes (not for `home/`-only changes); the command waits
        and prints the result. If the user cancels, ask what to change instead of retrying. If it was
        applied, run `git pull --rebase` (it picks up any edits the user made).
     6. Applying restarts this sandbox's server when the change touches the sandbox (often: a new
-       agent version), which interrupts your turn. If `nixos-apply` was interrupted, don't run it
+       agent version), which interrupts your turn. If `rem-apply` was interrupted, don't run it
        again: read its result with
-       `journalctl --user -q -o cat SYSLOG_IDENTIFIER=nixos-apply-ui --since -1h`.
+       `journalctl --user -q -o cat SYSLOG_IDENTIFIER=rem-apply-ui --since -1h`.
 
     Pushing to GitHub is done by the user outside the sandbox.
   '';
@@ -112,7 +112,7 @@ let
           "~/.config/t3code-backend-recovery"
         ];
       };
-      # Session bus methods it may call (xdg-dbus-proxy --call rules); starting nixos-apply is
+      # Session bus methods it may call (xdg-dbus-proxy --call rules); starting rem-apply is
       # always allowed.
       dbus.calls = [
         "org.freedesktop.Notifications=org.freedesktop.Notifications.*@/org/freedesktop/Notifications"
@@ -183,7 +183,7 @@ in
     };
   };
 
-  systemd.user.services.nixos-apply = {
+  systemd.user.services.rem-apply = {
     Unit = {
       Description = "Review the agent's last commit and switch to it after the user approves";
       # The switch and Home Manager activation it runs may change this unit; restarting it would kill
@@ -192,7 +192,7 @@ in
     };
     Service = {
       Type = "oneshot";
-      ExecStart = "${agent-sandbox}/bin/nixos-apply-ui";
+      ExecStart = "${agent-sandbox}/bin/rem-apply-ui";
       TimeoutStartSec = "1h";
     };
   };

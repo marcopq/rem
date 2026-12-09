@@ -1,11 +1,11 @@
-# nixos-apply: inside the sandbox, ask the host to apply the agent's last commit (the
-# nixos-apply user service, nixos-apply-ui) and wait for the result.
-# Usage: nixos-apply
+# rem-apply: inside the sandbox, ask the host to apply the agent's last commit (the
+# rem-apply user service, rem-apply-ui) and wait for the result.
+# Usage: rem-apply
 # Exit status: 0 applied, 1 failed, 2 cancelled by the user. Set by default.nix: $applyUnitPath.
 
 cd "$HOME/nixos-config"
 if [ -n "$(git status --porcelain)" ]; then
-  echo "Uncommitted changes: commit them first; nixos-apply applies the last commit." >&2
+  echo "Uncommitted changes: commit them first; rem-apply applies the last commit." >&2
   exit 1
 fi
 # Put the agent's commits on top of the user's latest main, in case it did not pull.
@@ -33,7 +33,7 @@ while busctl --user get-property org.freedesktop.systemd1 "$job" \
 done
 sleep 1 # let the journal catch up
 
-output=$(journalctl --user -q -o cat SYSLOG_IDENTIFIER=nixos-apply-ui --since "@$since" || true)
+output=$(journalctl --user -q -o cat SYSLOG_IDENTIFIER=rem-apply-ui --since "@$since" || true)
 grep -v '^RESULT=' <<<"$output" || true
 case "$(grep '^RESULT=' <<<"$output" | tail -n 1)" in
 RESULT=applied) echo "Applied." ;;

@@ -1,8 +1,8 @@
 # The coding agents' bubblewrap sandbox: its programs, joined into one package. What the sandbox
 # allows (mounts, D-Bus calls, hyprctl queries, PATH, files for the seed) is not built in: it is a
 # JSON file home/agent-sandbox.nix writes and passes with `agent-sandbox --config <file>`.
-# Host side: agent-sandbox, nixos-apply-ui (the nixos-apply user service) and the helpers they
-# start. `passthru.inside`: the commands for the sandbox's PATH (nixos-apply, screenshot,
+# Host side: agent-sandbox, rem-apply-ui (the rem-apply user service) and the helpers they
+# start. `passthru.inside`: the commands for the sandbox's PATH (rem-apply, screenshot,
 # agent-sandbox-seed).
 {
   lib,
@@ -36,7 +36,7 @@ let
   inherit (rem-cli) hostRepoInside;
   # Where the build sandbox mounts the agent's clone (read-only).
   agentRepoInBuild = "/run/agent-repo";
-  applyUnitPath = "/org/freedesktop/systemd1/unit/nixos_2dapply_2eservice";
+  applyUnitPath = "/org/freedesktop/systemd1/unit/rem_2dapply_2eservice";
 
   # A bash script ./<name>.sh with its dependencies on PATH; vars: Nix values set as shell
   # variables before its text.
@@ -84,7 +84,7 @@ let
   };
 
   applySwitch = script {
-    name = "nixos-apply-switch";
+    name = "rem-apply-switch";
     deps = [
       systemd
       bash
@@ -93,7 +93,7 @@ let
   };
 
   applyUi = script {
-    name = "nixos-apply-ui";
+    name = "rem-apply-ui";
     deps = [
       git
       coreutils
@@ -121,7 +121,7 @@ let
     name = "agent-sandbox-inside";
     paths = [
       (script {
-        name = "nixos-apply";
+        name = "rem-apply";
         deps = [
           systemd
           git
