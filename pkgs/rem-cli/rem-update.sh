@@ -1,10 +1,17 @@
-# rem-update: update the flake inputs, report Omarchy patches nixarchy added or removed, and build.
+# rem-update: update the flake inputs, report Omarchy patches nixarchy added or removed, take
+# Omarchy's changes into the saved copies of the desktop files (rem-sync upstream), and build.
 # Usage: rem-update
 # Applies nothing: once it succeeds, `nh os switch` and then `nh home switch` apply the update.
 cd "${NH_FLAKE:-$HOME/nixos-config}"
 
 nixarchy_path() {
   nix eval --raw --impure --expr "(builtins.getFlake \"git+file://$PWD\").inputs.nixarchy.outPath"
+}
+# The Omarchy release a nixarchy pins in its flake.lock, as pkgs/default.nix takes it.
+omarchy_path() {
+  nix eval --raw --impure --expr "
+    let lock = builtins.fromJSON (builtins.readFile \"$1/flake.lock\");
+    in (builtins.fetchTree lock.nodes.\${lock.nodes.root.inputs.omarchy}.locked).outPath"
 }
 # nixarchy's patches for Omarchy and Quickshell (pkgs/omarchy uses some of them).
 patches() {
@@ -25,6 +32,12 @@ if [ "$old" != "$new" ]; then
   if [ -n "$removed" ]; then
     echo ">>> nixarchy removed these patches (if pkgs/omarchy uses one, drop its line):"
     echo "$removed"
+  fi
+  old_omarchy=$(omarchy_path "$old")
+  new_omarchy=$(omarchy_path "$new")
+  if [ "$old_omarchy" != "$new_omarchy" ]; then
+    rem-sync upstream "$old_omarchy" "$new_omarchy" ||
+      echo ">>> rem-sync upstream needs attention (see above)"
   fi
 fi
 

@@ -35,6 +35,7 @@ let
       deps = [
         coreutils
         diffutils
+        git
         jq
       ];
     }
