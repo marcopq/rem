@@ -308,6 +308,15 @@ stdenvNoCC.mkDerivation {
     # The shell's icon font.
     cp default/fonts/omarchy/omarchy.ttf $out/share/fonts/truetype/
 
+    # Omarchy's user units, for systemd.packages (os/hyprland.nix enables them):
+    # omarchy-clock-resync restarts the bar clock when the system clock jumps (resume, time or
+    # zone change).
+    for unit in omarchy-clock-resync.service omarchy-clock-resync.timer; do
+      install -Dm644 default/systemd/user/$unit $out/lib/systemd/user/$unit
+    done
+    substituteInPlace $out/lib/systemd/user/omarchy-clock-resync.service \
+      --replace-fail /usr/bin/omarchy-shell $share/bin/omarchy-shell
+
     runHook postInstall
   '';
 

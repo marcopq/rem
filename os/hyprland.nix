@@ -87,14 +87,19 @@ in
     # gtk-launch: the launcher and dock start apps with `uwsm-app -- gtk-launch <id>.desktop`,
     # which UWSM resolves in the session PATH, not the shell's.
     pkgs.gtk3
-    # Themes as Omarchy uses them: Adwaita icons, Adwaita-dark for GTK 3, qtengine (Qt platform
-    # theme reading the current theme's colours), WebP/TIFF codecs (via QT_PLUGIN_PATH) and cursor.
+    # Themes as Omarchy uses them: Adwaita icons (and the cursor, home/rem-theme.nix), Adwaita-dark
+    # for GTK 3, qtengine (Qt platform theme reading the current theme's colours) and WebP/TIFF
+    # codecs (via QT_PLUGIN_PATH).
     pkgs.adwaita-icon-theme
     pkgs.gnome-themes-extra
     pkgs.qtengine
     pkgs.qt6.qtimageformats
-    pkgs.bibata-cursors
   ];
+
+  # Omarchy's user units from its package (pkgs/omarchy), started with the session as Omarchy's
+  # first run enables them.
+  systemd.packages = [ ownPkgs.omarchy ];
+  systemd.user.timers.omarchy-clock-resync.wantedBy = [ "graphical-session.target" ];
 
   # Login manager: greetd with Omarchy's login screen (Hyprland + the Quickshell greeter, run as
   # `greeter`) for marco, with the Spanish layout and the Navy theme's colours.
