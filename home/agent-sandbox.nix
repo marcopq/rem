@@ -35,6 +35,23 @@ let
   inherit (ownPkgs) agent-sandbox rem-cli;
   hostRepoInside = rem-cli.hostRepoInside; # the user's repo, read-only, inside the sandbox
 
+  # hyprctl queries the sandbox may run (read-only ones only: dispatch can run anything on the
+  # host); "getoption" allows `getoption <option>`.
+  hyprctlQueries = [
+    "clients"
+    "monitors"
+    "workspaces"
+    "activewindow"
+    "activeworkspace"
+    "layers"
+    "binds"
+    "devices"
+    "version"
+    "systeminfo"
+    "configerrors"
+    "getoption"
+  ];
+
   # Instructions for the sandboxed agents: Claude reads ~/.claude/CLAUDE.md, Gemini (Antigravity,
   # through T3) ~/.gemini/AGENTS.md, both in the sandbox $HOME.
   sandboxInstructions = pkgs.writeText "AGENTS.md" ''
@@ -54,9 +71,13 @@ let
     - `screenshot [all|<monitor>]` takes a screenshot of the user's screen and prints where it
       saved it (`~/tmp/…`); the user gets a notification each time. Take one only when you need
       to see the screen. `~/tmp` is cleared of files older than a day when the sandbox starts.
-    - `hyprctl` is read-only here: queries (`clients`, `monitors`, `workspaces`, `activewindow`,
-      `activeworkspace`, `configerrors`, `getoption`) work; actions (`dispatch`, `keyword`,
-      `reload`, ...) are refused. Ask the user to do those.
+    - `hyprctl` is read-only here: queries (${
+      lib.concatMapStringsSep ", " (q: "`${q}`") hyprctlQueries
+    }) work; actions (`dispatch`, `keyword`, `reload`, ...) are refused. Ask the user to do those.
+    - `systemctl --user list-units` and `systemctl --user status <unit>` show the user's services;
+      starting, stopping or editing them is refused. The journal (`journalctl`) is readable.
+    - Graphical apps open as windows on the user's screen, with the GPU. Antigravity Desktop is
+      here (`antigravity`); the user opens it from the menu ("Antigravity (aislado)").
     - If these limits stop you from finishing a task, tell the user what is blocked and why. Don't
       look for a way around them.
 
@@ -122,17 +143,19 @@ let
         # apps like Antigravity Desktop.
         "org.freedesktop.portal.Desktop=org.freedesktop.portal.Settings.*@/org/freedesktop/portal/desktop"
         "org.freedesktop.portal.Desktop=org.freedesktop.DBus.Properties.Get@/org/freedesktop/portal/desktop"
+        # `systemctl --user list-units` and `status <unit>`: list units and read a unit's state.
+        # Not Properties.GetAll on /org/freedesktop/systemd1 itself (what plain `status` asks):
+        # the manager's properties include the whole session environment.
+        "org.freedesktop.systemd1=org.freedesktop.systemd1.Manager.ListUnits@/org/freedesktop/systemd1"
+        "org.freedesktop.systemd1=org.freedesktop.systemd1.Manager.ListUnitsFiltered@/org/freedesktop/systemd1"
+        "org.freedesktop.systemd1=org.freedesktop.systemd1.Manager.ListUnitsByPatterns@/org/freedesktop/systemd1"
+        "org.freedesktop.systemd1=org.freedesktop.systemd1.Manager.ListUnitsByNames@/org/freedesktop/systemd1"
+        "org.freedesktop.systemd1=org.freedesktop.systemd1.Manager.GetUnit@/org/freedesktop/systemd1"
+        "org.freedesktop.systemd1=org.freedesktop.systemd1.Manager.LoadUnit@/org/freedesktop/systemd1"
+        "org.freedesktop.systemd1=org.freedesktop.DBus.Properties.Get@/org/freedesktop/systemd1/unit/*"
+        "org.freedesktop.systemd1=org.freedesktop.DBus.Properties.GetAll@/org/freedesktop/systemd1/unit/*"
       ];
-      # hyprctl queries it may run (read-only ones only: dispatch can run anything on the host).
-      hyprctl.queries = [
-        "clients"
-        "monitors"
-        "workspaces"
-        "activewindow"
-        "activeworkspace"
-        "configerrors"
-        "getoption"
-      ];
+      hyprctl.queries = hyprctlQueries;
       # Files agent-sandbox-seed installs or merges into the sandbox's home.
       seed = {
         inherit claudeSettings;

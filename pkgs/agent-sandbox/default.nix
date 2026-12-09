@@ -3,7 +3,7 @@
 # JSON file home/agent-sandbox.nix writes and passes with `agent-sandbox --config <file>`.
 # Host side: agent-sandbox, rem-apply-ui (the rem-apply user service) and the helpers they
 # start. `passthru.inside`: the commands for the sandbox's PATH (rem-apply, screenshot,
-# agent-sandbox-seed, antigravity).
+# agent-sandbox-seed, antigravity, a systemctl that works there).
 {
   lib,
   stdenv,
@@ -166,6 +166,10 @@ let
         vars = { inherit hostRepoInside; };
       })
       (python "screenshot")
+      (script {
+        name = "systemctl";
+        deps = [ coreutils ];
+      })
       (script {
         name = "antigravity";
         deps = [ ];
