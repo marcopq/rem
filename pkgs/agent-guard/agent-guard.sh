@@ -262,7 +262,8 @@ has '(^|[[:space:];&|])rm[[:space:]]+(-[[:alnum:]-]*[[:space:]]+)*(/|~|\$HOME|/h
 has 'btrfs[[:space:]]+(subvolume|subvol|sub)[[:space:]]+(delete|del)|btrfs[[:space:]]+(rescue|device[[:space:]]+(add|remove|delete))|btrfs[[:space:]]+check[[:space:]].*--repair' &&
   block "destructive btrfs"
 # Force, mirror or delete push, also as a combined short flag (-fu) or refspec (+main, :branch).
-has 'git([[:space:]]+-[cC][[:space:]]+[^[:space:]]+)*[[:space:]]+push([[:space:]].*)?[[:space:]](--force|--force-with-lease|--mirror|--delete|-[[:alnum:]]*[fd][[:alnum:]]*)([^[:alnum:]_-]|$)|git[[:space:]].*push[[:space:]].*[[:space:]][+:][^[:space:]]' &&
+# Only the push's own arguments count: up to the next ;, & or |, not a later command's options.
+has 'git([[:space:]]+-[cC][[:space:]]+[^[:space:]]+)*[[:space:]]+push([[:space:]][^;&|]*)?[[:space:]](--force|--force-with-lease|--mirror|--delete|-[[:alnum:]]*[fd][[:alnum:]]*)([^[:alnum:]_-]|$)|git[[:space:]][^;&|]*push[[:space:]][^;&|]*[[:space:]][+:][^[:space:]]' &&
   block "force or delete push"
 has 'gh[[:space:]]+(repo[[:space:]]+(delete|archive|rename)|api[[:space:]].*(-X|--method)[[:space:]=]*DELETE|auth[[:space:]]+(token|logout))' &&
   block "dangerous gh command"

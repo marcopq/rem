@@ -24,3 +24,8 @@ block 'dangerous gh command' 'gh api --method=DELETE repos/marcopq/nixos-config'
 block 'force or delete push' 'git push origin :main'
 block 'force or delete push' 'git push -fu origin main'
 block 'rm on a top-level path' $'rm -rf \\\n  /'
+
+# A push followed by another command was blocked for that command's options: here the -d of
+# `git branch -d`, which deletes local branches.
+allow 'git push origin main && git branch -d old-branch'
+block 'force or delete push' 'git push -d origin old-branch'
