@@ -1,0 +1,77 @@
+{
+  "bar": {
+    "background": "none",
+    "layout": {
+      "center": [
+        {
+          "format": "dddd HH:mm",
+          "formatAlt": "d MMMM 'W'ww yyyy",
+          "id": "omarchy.clock"
+        }
+      ],
+      "centerBegin": [
+        {
+          "id": "omarchy.indicators"
+        }
+      ],
+      "centerEnd": [],
+      "left": [
+        {
+          "id": "omarchy.menu"
+        },
+        {
+          "id": "omarchy.workspaces"
+        },
+        {
+          "id": "rem.taskbar"
+        }
+      ],
+      "right": [
+        {
+          "id": "omarchy.tray"
+        },
+        {
+          "id": "omarchy.bluetooth"
+        },
+        {
+          "id": "omarchy.audio"
+        },
+        {
+          "id": "omarchy.network"
+        },
+        {
+          "id": "omarchy.monitor"
+        },
+        {
+          "id": "omarchy.power"
+        }
+      ],
+      "tray": []
+    },
+    "position": "top"
+  },
+  "disabledPlugins": [
+    "omarchy.agents",
+    "omarchy.local-models",
+    "omarchy.dev-gallery",
+    "omarchy.fingerprint",
+    "omarchy.remote-session",
+    "omarchy.battery"
+  ],
+  "dock": {
+    "background": "auto",
+    "pinned": [
+      "folio",
+      "omarchy-browser",
+      "omarchy-terminal"
+    ],
+    "position": "bottom",
+    "visibility": "off"
+  },
+  "idle": {
+    "lock": 0,
+    "screensaver": 0
+  },
+  "plugins": [],
+  "version": 1
+}

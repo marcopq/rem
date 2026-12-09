@@ -26,7 +26,8 @@ home/                     Home Manager for marco: own settings + apps updated wi
   base.nix                  user, browser, default apps, fish
   rem-desktop.nix           the desktop: imports the three below, plus foot and Omarchy's apps
   hyprland.nix, hyprland/   Hyprland config on top of Omarchy's, files the desktop reads
-  rem-shell.nix, rem-shell/ Omarchy's shell: layout, plugins and their settings, menu
+  rem-shell.nix, rem-shell/ Omarchy's shell: saved layout, plugins and their settings, menu
+  rem-sync.nix              the desktop files kept in the repo with rem-sync
   rem-theme.nix             theme (Navy), Qt and GTK settings
   gaming.nix                MangoHud settings
   agents.nix                T3 Code + Claude Code + Antigravity (desktop)
@@ -59,6 +60,9 @@ nix flake check           # run before committing
 
 - Files the desktop rewrites itself (the shell's layout, keyboard layout, foot's config, …) are
   only seeded: changes made in the desktop survive a rebuild. Delete one to get the default back.
+  Those in `home/rem-sync.nix` (the shell's layout) are seeded from a copy in the repo:
+  `rem-sync` shows what changed on the desktop, `rem-sync save` saves it to the repo (then
+  commit), `rem-sync restore` drops unsaved changes.
   Shell settings rem applies through Omarchy's commands run once each; delete a marker in
   `~/.local/state/rem/applied/` to apply one again.
 - Root for coding agents goes through `pkexec`: Omarchy's password prompt shows the command and

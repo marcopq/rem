@@ -6,8 +6,10 @@
   symlinkJoin,
   writeShellApplication,
   coreutils,
+  diffutils,
   findutils,
   git,
+  jq,
   nh,
   # This host's name (homeConfigurations."marco@<hostName>").
   hostName,
@@ -31,6 +33,14 @@ let
     {
       name = "shell-apply";
       deps = [ coreutils ];
+    }
+    {
+      name = "sync";
+      deps = [
+        coreutils
+        diffutils
+        jq
+      ];
     }
     {
       name = "try";

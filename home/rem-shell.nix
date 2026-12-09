@@ -1,16 +1,24 @@
-# rem's side of Omarchy's shell (Quickshell): the layout in ~/.config/omarchy/shell.json, the text
-# size in ~/.config/omarchy/shell.toml, the shell plugins from pkgs/rem-plugins and the settings
-# applied to them, and Omarchy's menu. Imported by home/rem-desktop.nix.
+# rem's side of Omarchy's shell (Quickshell): the text size in ~/.config/omarchy/shell.toml, the
+# shell plugins from pkgs/rem-plugins and the settings applied to them, and Omarchy's menu.
+# Imported by home/rem-desktop.nix.
 #
-# shell.json is the shell's own file (the bar, Setup, `omarchy plugin` and `omarchy dock` rewrite
-# it), so it is only seeded when missing. Plugin and dock settings are applied through Omarchy's
-# own commands by rem-shell-apply, once each (a marker per action in ~/.local/state/rem/applied),
-# so what the user changes afterwards sticks. It runs at login (Omarchy's post-boot hook) and,
-# best-effort, on switch. The shell reloads on every write to shell.json and on any event in
-# ~/.config/omarchy/plugins, so both are only touched when something actually changes; a new
-# version of a plugin restarts the shell (remShellRestart). The exception is a fresh seed: it
-# clears the markers, so the first apply after it runs every action again, each rewriting
-# shell.json once.
+# The layout, ~/.config/omarchy/shell.json, is the shell's own file (the bar, Setup,
+# `omarchy plugin` and `omarchy dock` rewrite it): it is configured from the desktop and saved in
+# ./rem-shell/shell.json with `rem-sync save` (home/rem-sync.nix seeds it from there). Its format
+# is docs/omarchy-shell.md in Omarchy. The saved copy holds, among the rest:
+# - idle: screensaver and lock 0 disable each one (shell/plugins/services/idle/Service.qml):
+#   Omarchy's screensaver is not packaged and the screen never locks on idle. The screen still
+#   turns off when idle: services.hypridle in home/hyprland.nix.
+# - dock.visibility "off": the bar's taskbar (rem.taskbar) replaces the dock, which never maps its
+#   window (DockModel.js normalizeVisibility, DockWindow.qml `present`). The dock plugin stays
+#   enabled: it holds the app grid that Menu > Apps and Super+Alt+Space open (`omarchy.dock apps`).
+#
+# Plugin and dock settings are also applied through Omarchy's own commands by rem-shell-apply,
+# once each (a marker per action in ~/.local/state/rem/applied), so what the user changes
+# afterwards sticks. It runs at login (Omarchy's post-boot hook) and, best-effort, on switch. The
+# shell reloads on every write to shell.json and on any event in ~/.config/omarchy/plugins, so both
+# are only touched when something actually changes; a new version of a plugin restarts the shell
+# (remShellRestart).
 {
   config,
   lib,
@@ -36,61 +44,7 @@ let
     "omarchy.battery"
   ];
 
-  # The first layout, a trimmed copy of upstream's config/omarchy/shell.json. Format:
-  # docs/omarchy-shell.md in Omarchy. Built-in plugins run unless listed in disabledPlugins;
-  # bar widgets show only where the layout places them. It already holds what `actions` sets,
-  # so a fresh seed shows no disabled plugin or dock before rem-shell-apply runs.
-  shellConfig = {
-    version = 1;
-    idle = {
-      # 0 disables each one (shell/plugins/services/idle/Service.qml). The screen still turns
-      # off when idle: services.hypridle in home/hyprland.nix.
-      screensaver = 0; # Omarchy's screensaver is not packaged
-      lock = 0; # never lock on idle
-    };
-    bar = {
-      position = "top";
-      background = "none";
-      layout = {
-        left = [
-          { id = "omarchy.menu"; }
-          { id = "omarchy.workspaces"; }
-          { id = "rem.taskbar"; }
-        ];
-        centerBegin = [ { id = "omarchy.indicators"; } ];
-        center = [
-          {
-            id = "omarchy.clock";
-            format = "dddd HH:mm";
-            formatAlt = "d MMMM 'W'ww yyyy";
-          }
-        ];
-        centerEnd = [ ];
-        right = [
-          { id = "omarchy.tray"; }
-          { id = "omarchy.bluetooth"; }
-          { id = "omarchy.audio"; }
-          { id = "omarchy.network"; }
-          { id = "omarchy.monitor"; }
-          { id = "omarchy.power"; }
-        ];
-      };
-    };
-    dock = {
-      position = "bottom";
-      background = "auto";
-      pinned = [
-        "folio"
-        "omarchy-browser"
-        "omarchy-terminal"
-      ];
-      # The bar's taskbar (rem.taskbar) replaces the dock. The dock plugin stays enabled: it
-      # holds the app grid that Menu > Apps and Super+Alt+Space open (`omarchy.dock apps`).
-      # "off" never maps its window (DockModel.js normalizeVisibility, DockWindow.qml `present`).
-      visibility = dockVisibility;
-    };
-    inherit disabledPlugins;
-  };
+  # The dock is off: the bar's taskbar replaces it (see the header).
   dockVisibility = "off";
 
   # What rem-shell-apply runs, each once (pkgs/rem-cli/rem-shell-apply.sh): enable rem's plugins,
@@ -101,8 +55,6 @@ let
     ++ map (id: "disable:${id}") disabledPlugins
     ++ [ "dock-visibility:${dockVisibility}" ];
   apply = "${ownPkgs.rem-cli}/bin/rem-shell-apply";
-
-  shellSeedFile = pkgs.writeText "shell.json" (builtins.toJSON shellConfig);
 
   # The user's override over the theme's shell.toml, watched live. `omarchy display text size`
   # rewrites only its `[font] base-size`, keeping the rest. `body` is the shell's normal text, also
@@ -127,15 +79,6 @@ in
     onChange = "/run/current-system/sw/bin/omarchy-menu refresh 2>/dev/null || true";
   };
 
-  # A fresh shell.json starts over: every action is applied again.
-  home.activation.remShellConfig = lib.hm.dag.entryAfter [ "linkGeneration" ] (
-    remLib.seedFile {
-      target = "${config.xdg.configHome}/omarchy/shell.json";
-      source = shellSeedFile;
-      onSeed = "run rm -rf ${lib.escapeShellArg markerDir}";
-    }
-  );
-
   home.activation.remShellToml = lib.hm.dag.entryAfter [ "linkGeneration" ] (
     remLib.seedFile {
       target = "${config.xdg.configHome}/omarchy/shell.toml";
@@ -147,7 +90,7 @@ in
   # reloading every plugin). Reconcile only: a right link is left alone, a real directory or file
   # there (a plugin being developed, or one from `omarchy plugin add`) is the user's, and links
   # of plugins no longer declared are removed, with their `enable:` marker.
-  home.activation.remShellPlugins = lib.hm.dag.entryAfter [ "remShellConfig" ] ''
+  home.activation.remShellPlugins = lib.hm.dag.entryAfter [ "remSyncSeed" ] ''
     # Activation is one bash script: every variable here is prefixed to keep it apart.
     remShellPlugins_pluginDir=${lib.escapeShellArg pluginDir}
     remShellPlugins_managedList=${lib.escapeShellArg managedList}

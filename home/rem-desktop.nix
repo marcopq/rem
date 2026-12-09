@@ -4,7 +4,7 @@
 #
 # Files the desktop itself rewrites are only seeded (remLib.seedFile, ./lib.nix): copied once when
 # missing, so changes made in the desktop survive `nh home switch`. Delete one to get the default
-# back.
+# back. Those listed in ./rem-sync.nix are seeded from the copy saved in this repo (`rem-sync`).
 {
   config,
   lib,
@@ -17,6 +17,7 @@
   imports = [
     ./hyprland.nix
     ./rem-shell.nix
+    ./rem-sync.nix
     ./rem-theme.nix
   ];
 

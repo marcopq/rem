@@ -23,7 +23,7 @@
     }
   );
 
-  # Screen off after 10 minutes idle (the shell never locks, see shellConfig.idle in
+  # Screen off after 10 minutes idle (the shell never locks: `idle` in the saved shell.json, see
   # ./rem-shell.nix). A key press or mouse move turns it back on (Omarchy's input.lua:
   # key_press/mouse_move_enables_dpms). Started with the session's graphical-session.target (the
   # default systemdTarget), which UWSM reaches once Hyprland is up.
