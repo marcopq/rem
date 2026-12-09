@@ -1,0 +1,23 @@
+# agent-guard's decisions to keep: one line per command, `allow` or `block` and the command (bash
+# quoting; $'…' for several lines). Each case is a failure that really happened: add one with the
+# fix of each new one (a harmless command blocked, or a dangerous one let through).
+
+# Commands that only print, search or write text were blocked when the text mentioned a protected
+# disk or a dangerous command (fixed in 7d36d14).
+allow 'echo "el disco WD10EZEX está protegido"'
+allow 'grep -rn SKC3000S1024G notas.md'
+allow $'cat <<\'EOF\' >nota.md\nNo ejecutes rm -rf / en el host.\nEOF'
+# …while the same text in a real command still is.
+block 'mkfs.ext4 /dev/disk/by-id/ata-WDC_WD10EZEX-00BN5A0_WD-WCC3F0000000'
+block 'echo hola > /dev/sda'
+
+# The keyring's command-line tools were blocked, but any D-Bus client reached it (3b7fff9).
+block 'busctl --user call org.freedesktop.secrets /org/freedesktop/secrets org.freedesktop.Secret.Service SearchItems "a{ss}" 0'
+block 'gdbus call --session --dest org.freedesktop.secrets --object-path /org/freedesktop/secrets --method org.freedesktop.Secret.Service.SearchItems {}'
+
+# Let through before 7d36d14.
+block 'echo x | tee /dev/sda'
+block 'gh api --method=DELETE repos/marcopq/nixos-config'
+block 'git push origin :main'
+block 'git push -fu origin main'
+block $'rm -rf \\\n  /'
