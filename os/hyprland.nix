@@ -109,6 +109,35 @@ in
   systemd.settings.Manager.DefaultTimeoutStopSec = "5s";
   systemd.user.settings.Manager.DefaultTimeoutStopSec = "2s";
 
+  # A runaway app is killed before the desktop thrashes, as in Omarchy. systemd-oomd acts once
+  # half of a 10s window has been spent stalled on memory, for 20s straight (Omarchy:
+  # etc/systemd/oomd.conf.d/10-omarchy.conf).
+  systemd.oomd.settings.OOM = {
+    DefaultMemoryPressureDurationSec = "20s";
+    DefaultMemoryPressureLimit = "50%";
+  };
+  # Only the apps started through uwsm-app (app.slice) may be killed, never the compositor
+  # (Omarchy: default/systemd/user/app.slice.d/10-oomd.conf).
+  systemd.user.units."app.slice" = {
+    overrideStrategy = "asDropin";
+    text = ''
+      [Slice]
+      ManagedOOMMemoryPressure=kill
+      ManagedOOMSwap=kill
+    '';
+  };
+  # Hyprland, the shell, PipeWire and the portals (session.slice) stay out of swap and get 5×
+  # the CPU weight, so the desktop keeps responding under app load (Omarchy:
+  # etc/systemd/user/session.slice.d/10-omarchy.conf).
+  systemd.user.units."session.slice" = {
+    overrideStrategy = "asDropin";
+    text = ''
+      [Slice]
+      MemorySwapMax=0
+      CPUWeight=500
+    '';
+  };
+
   # Login manager: greetd with Omarchy's login screen (Hyprland + the Quickshell greeter, run as
   # `greeter`) for marco, with the Spanish layout and the Navy theme's colours.
   # It starts Hyprland through UWSM. Logging in with the password (no autologin) is what unlocks

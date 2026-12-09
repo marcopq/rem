@@ -50,6 +50,9 @@
   nixpkgs.config.allowUnfree = true;
 
   zramSwap.enable = true;
+  # The CachyOS kernel turns zswap on; in front of zram it compresses every page twice
+  # (Omarchy: etc/tmpfiles.d/omarchy-zswap.conf).
+  boot.kernelParams = [ "zswap.enabled=0" ];
 
   # Audio via PipeWire
   security.rtkit.enable = true;
