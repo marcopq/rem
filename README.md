@@ -24,7 +24,7 @@ home/                     Home Manager for marco: own settings + apps updated wi
   default.nix               what every host shares (imports the modules all hosts use)
   lib.nix                   activation helpers (seedFile, …) for the other modules
   base.nix                  user, browser, default apps, fish
-  rem-desktop.nix           the desktop: imports the three below, plus foot and Omarchy's apps
+  rem-desktop.nix           the desktop: imports the four below, plus Omarchy's apps
   hyprland.nix, hyprland/   Hyprland config on top of Omarchy's, files the desktop reads
   rem-shell.nix, rem-shell/ Omarchy's shell: saved layout, plugins and their settings, menu
   rem-sync.nix              the desktop files kept in the repo with rem-sync
@@ -52,22 +52,21 @@ nh home switch            # apply home/ changes (no password)
 rem-update                # nix flake update + rem-build, listing Omarchy patches nixarchy added or
                           # removed and merging Omarchy's changes into the saved desktop files
                           # (rem-sync upstream); then nh os switch + nh home switch; commit
-                          # flake.lock on its own so it is easy to revert
+                          # flake.lock (with the merged files) on its own so it is easy to revert
+rem-sync                  # what changed on the desktop since the last save; `rem-sync save` then
+                          # commit; `rem-sync restore` drops unsaved changes
 nix flake check           # run before committing
 ```
 
 > Flakes inside a git repo **only see files tracked by git**. If you create a new file,
 > `git add` it before rebuilding (otherwise it fails with "path does not exist").
 
-- Files the desktop rewrites itself (the shell's layout, keyboard layout, foot's config, …) are
-  only seeded: changes made in the desktop survive a rebuild. Delete one to get the default back.
-  Those in `home/rem-sync.nix` (the shell's layout and text size, the keyboard layout, foot's
-  config) are seeded from a copy in the repo: `rem-sync` shows what changed on the desktop,
-  `rem-sync save` saves it to the repo (then commit), `rem-sync restore` drops unsaved changes.
-  Don't delete `shell.json` while the shell runs: the shell writes Omarchy's defaults over the
-  new seed. When an update changes the original of one copied from Omarchy, `rem-update` merges
-  the change into the saved copy (conflicts are marked in it; JSON is only shown): review it with
-  `git diff`, then `rem-sync restore`.
+- Files the desktop rewrites itself are only seeded: changes made in the desktop survive a
+  rebuild. Those listed in `home/rem-sync.nix` (the shell's layout and text size, the keyboard
+  layout, foot's config) are configured from the desktop and saved in the repo with `rem-sync`;
+  to go back to the saved copy use `rem-sync restore`, never delete `shell.json` while the shell
+  runs (it writes Omarchy's defaults over the new seed). For the others (qtengine's config),
+  delete the file to get the default back.
 - Root for coding agents goes through `pkexec`: Omarchy's password prompt shows the command and
   which agent asked.
 

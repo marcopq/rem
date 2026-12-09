@@ -1,7 +1,9 @@
 # rem-update: update the flake inputs, report Omarchy patches nixarchy added or removed, take
 # Omarchy's changes into the saved copies of the desktop files (rem-sync upstream), and build.
 # Usage: rem-update
-# Applies nothing: once it succeeds, `nh os switch` and then `nh home switch` apply the update.
+# Applies nothing to the system or the desktop: once it succeeds, `nh os switch` and then
+# `nh home switch` apply the update, and `rem-sync restore` the merged desktop files. Commit those
+# files with flake.lock, so reverting the update reverts them too.
 cd "${NH_FLAKE:-$HOME/nixos-config}"
 
 nixarchy_path() {

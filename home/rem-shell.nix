@@ -37,6 +37,16 @@ let
   # `ownPkgs.rem-plugins.plugin inputs.<name>` (a flake input with `flake = false`).
   plugins = lib.attrValues ownPkgs.rem-plugins.plugins;
 
+  # The plugins the saved shell.json turns on, where the shell looks (PluginRegistry.qml
+  # findEntryLocation): the selected bar, any bar section and `plugins`. An entry is an id or an
+  # object with one.
+  saved = lib.importJSON ./rem-shell/shell.json;
+  entryId = entry: if builtins.isString entry then entry else entry.id or "";
+  listedPlugins =
+    lib.optional (saved.bar ? id) saved.bar.id
+    ++ map entryId (lib.concatLists (lib.attrValues (saved.bar.layout or { })))
+    ++ map entryId (saved.plugins or [ ]);
+
   pluginDir = "${config.xdg.configHome}/omarchy/plugins";
   # Outside pluginDir, which the shell watches.
   managedList = "${config.xdg.configHome}/omarchy/.rem-shell-managed";
@@ -45,6 +55,13 @@ let
   qmlCache = "${config.xdg.cacheHome}/quickshell/qmlcache";
 in
 {
+  # A linked plugin the saved shell.json does not list stays off on a new install.
+  warnings = map (
+    drv:
+    "rem-shell: ${drv.id} is installed but home/rem-shell/shell.json does not turn it on: "
+    + "enable it (`omarchy plugin enable ${drv.id}`), then `rem-sync save`."
+  ) (lib.filter (drv: !lib.elem drv.id listedPlugins) plugins);
+
   # Omarchy's menu extension (loaded live over pkgs/omarchy's empty base menu).
   xdg.configFile."omarchy/extensions/omarchy-menu.jsonc" = {
     source = ./rem-shell/omarchy-menu.jsonc;
