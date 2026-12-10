@@ -22,6 +22,9 @@ exec 4>&1 >/dev/null
 export LC_ALL=C
 emitted=0
 cmd=""
+# Folders under $HOME, besides ~/.ssh and the keyrings, that commands must not touch (the package's
+# extraSensitivePaths: the browsers' data).
+extra_sensitive_paths=(@extraSensitivePaths@)
 
 emit_json() {
   emitted=1
@@ -88,9 +91,10 @@ allow_run() {
 }
 
 check_sensitive_path() {
-  local target_path="$1" home_dir="${HOME%/}" sens real_sens
+  local target_path="$1" home_dir="${HOME%/}" rel sens real_sens
   [ -n "$home_dir" ] || block "unset HOME"
-  for sens in "$home_dir/.ssh" "$home_dir/.local/share/keyrings" "$home_dir/.config/BraveSoftware"; do
+  for rel in .ssh .local/share/keyrings "${extra_sensitive_paths[@]}"; do
+    sens="$home_dir/$rel"
     real_sens=$(realpath -m -- "$sens" 2>/dev/null) || real_sens="$sens"
     case "$target_path" in
       "$sens"|"$sens/"*|"$real_sens"|"$real_sens/"*)

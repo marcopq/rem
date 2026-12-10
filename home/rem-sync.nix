@@ -44,23 +44,25 @@ let
   };
 in
 {
-  home.activation.remSyncSeed = lib.hm.dag.entryAfter [ "linkGeneration" ] (
-    lib.concatStrings (
-      lib.mapAttrsToList (
-        target: file:
-        remLib.seedFile {
-          target = "${config.home.homeDirectory}/${target}";
-          source = ../. + "/${file.saved}";
-        }
-      ) files
-    )
-  );
+  config = lib.mkIf config.rem.desktop.enable {
+    home.activation.remSyncSeed = lib.hm.dag.entryAfter [ "linkGeneration" ] (
+      lib.concatStrings (
+        lib.mapAttrsToList (
+          target: file:
+          remLib.seedFile {
+            target = "${config.home.homeDirectory}/${target}";
+            source = ../. + "/${file.saved}";
+          }
+        ) files
+      )
+    );
 
-  # The list rem-sync reads: one "<file under ~>\t<saved>\t<reload>\t<upstream>" line each, "-"
-  # for a field left out (bash's `read` would merge two tabs in a row).
-  xdg.configFile."rem/sync-files".text = lib.concatLines (
-    lib.mapAttrsToList (
-      target: file: "${target}\t${file.saved}\t${file.reload or "-"}\t${file.upstream or "-"}"
-    ) files
-  );
+    # The list rem-sync reads: one "<file under ~>\t<saved>\t<reload>\t<upstream>" line each, "-"
+    # for a field left out (bash's `read` would merge two tabs in a row).
+    xdg.configFile."rem/sync-files".text = lib.concatLines (
+      lib.mapAttrsToList (
+        target: file: "${target}\t${file.saved}\t${file.reload or "-"}\t${file.upstream or "-"}"
+      ) files
+    );
+  };
 }

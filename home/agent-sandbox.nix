@@ -1,4 +1,4 @@
-# "desktop-aislado": a bubblewrap sandbox for coding agents, used as a second T3 Code environment.
+# The agent sandbox: a bubblewrap sandbox for coding agents, used as a second T3 Code environment.
 # The agent runs as the user but sees a private $HOME and ~/.config (ro, minus app data); no sudo
 # (no_new_privs), filtered D-Bus and Wayland, read-only hyprctl. Builds go through the shared
 # nix-daemon.
@@ -24,6 +24,7 @@
   config,
   lib,
   pkgs,
+  osConfig,
   ownPkgs, # from home/default.nix
   antigravitySettingsFile, # from home/agents.nix
   antigravityHooks, # from home/agents.nix
@@ -31,6 +32,7 @@
 }:
 
 let
+  cfg = config.rem.agents.sandbox;
   serverPort = 3775; # inside, behind the socket on 3774
   inherit (ownPkgs) agent-sandbox rem-cli;
   hostRepoInside = rem-cli.hostRepoInside; # the user's repo, read-only, inside the sandbox
@@ -55,9 +57,9 @@ let
   # Instructions for the sandboxed agents: Claude reads ~/.claude/CLAUDE.md, Gemini (Antigravity,
   # through T3) ~/.gemini/AGENTS.md, both in the sandbox $HOME.
   sandboxInstructions = pkgs.writeText "AGENTS.md" ''
-    # Sandbox environment (`desktop-aislado`)
+    # Sandbox environment (`${cfg.name}`)
 
-    You run inside a bubblewrap sandbox on the user's NixOS PC `desktop`. What it allows is in
+    You run inside a bubblewrap sandbox on the user's NixOS PC `${osConfig.networking.hostName}`. What it allows is in
     `~/nixos-config/home/agent-sandbox.nix`, its programs in `~/nixos-config/pkgs/agent-sandbox/`.
 
     - `$HOME` is private. `~/nixos-config` is your own clone of the user's config; its `origin` is
@@ -77,7 +79,7 @@ let
     - `systemctl --user list-units` and `systemctl --user status <unit>` show the user's services;
       starting, stopping or editing them is refused. The journal (`journalctl`) is readable.
     - Graphical apps open as windows on the user's screen, with the GPU. Antigravity Desktop is
-      here (`antigravity`); the user opens it from the menu ("Antigravity (aislado)").
+      here (`antigravity`); the user opens it from the menu ("${cfg.menuName}").
     - If these limits stop you from finishing a task, tell the user what is blocked and why. Don't
       look for a way around them.
 
@@ -111,7 +113,7 @@ let
   # the user's home on the host; inside, ~ is the sandbox's private home.
   sandboxConfig = pkgs.writeText "agent-sandbox.json" (
     builtins.toJSON {
-      label = "desktop-aislado"; # the environment's name in T3
+      label = cfg.name; # the environment's name in T3
       # Before Home Manager's and the system's programs.
       path = map (p: "${p}/bin") [
         agent-sandbox.inside
@@ -127,9 +129,9 @@ let
           }
         ];
         readWrite = [ ];
-        # App data in ~/.config the agent has no use for (cookies, T3 Desktop's backend state).
-        hide = [
-          "~/.config/BraveSoftware"
+        # App data the agent has no use for: the browsers' (cookies, saved passwords) and T3 Desktop's
+        # backend state.
+        hide = map (dir: "~/${dir}") config.rem.agents.browserData ++ [
           "~/.config/t3code-v2"
           "~/.config/t3code-backend-recovery"
         ];
@@ -167,76 +169,103 @@ let
   );
 in
 {
-  home.packages = [
-    agent-sandbox
-    rem-cli # also in home/base.nix; listed so this module stands alone
-    pkgs.zed-editor
-  ];
-
-  # Antigravity Desktop, always inside the sandbox (it is not installed on the host). Also opens
-  # its antigravity:// login links: a second copy hands them to the running one.
-  xdg.desktopEntries.antigravity-sandbox = {
-    name = "Antigravity (aislado)";
-    comment = "Antigravity Desktop dentro del contenedor de agentes";
-    exec = "${lib.getExe agent-sandbox} --config ${sandboxConfig} agent-sandbox-seed antigravity %U";
-    icon = "${agent-sandbox.antigravity-hub}/share/icons/hicolor/512x512/apps/antigravity.png";
-    categories = [ "Development" ];
-    mimeType = [ "x-scheme-handler/antigravity" ];
-    settings.StartupWMClass = "Antigravity";
-  };
-  xdg.mimeApps.defaultApplications."x-scheme-handler/antigravity" = [
-    "antigravity-sandbox.desktop"
-  ];
-
-  # Home Manager's activation (sd-switch) restarts the user units that changed, so a new sandbox
-  # takes effect on switch.
-  systemd.user.sockets.agent-sandbox = {
-    Unit.Description = "T3 Code sandbox environment (desktop-aislado)";
-    Socket = {
-      ListenStream = "127.0.0.1:3774";
-      Service = "agent-sandbox-proxy.service";
+  options.rem.agents.sandbox = {
+    enable = lib.mkOption {
+      type = lib.types.bool;
+      default = config.rem.agents.enable;
+      defaultText = lib.literalExpression "config.rem.agents.enable";
+      description = "Whether to set up the agent sandbox, a second T3 Code environment. On with the coding agents.";
     };
-    Install.WantedBy = [ "sockets.target" ];
-  };
-
-  systemd.user.services.agent-sandbox-proxy = {
-    Unit = {
-      Description = "Forward T3 connections to the sandboxed server; exit when idle";
-      Requires = [ "agent-sandbox-server.service" ];
-      After = [ "agent-sandbox-server.service" ];
+    name = lib.mkOption {
+      type = lib.types.str;
+      default = "${osConfig.networking.hostName}-sandbox";
+      defaultText = lib.literalExpression ''"''${osConfig.networking.hostName}-sandbox"'';
+      description = "The sandbox's name: its environment in T3 Code and its services' descriptions.";
     };
-    Service.ExecStart = "${pkgs.systemd}/lib/systemd/systemd-socket-proxyd --exit-idle-time=10min 127.0.0.1:${toString serverPort}";
-  };
-
-  systemd.user.services.agent-sandbox-server = {
-    Unit = {
-      Description = "T3 Code server inside the agent sandbox";
-      Documentation = [
-        "file://${config.home.homeDirectory}/nixos-config/home/agent-sandbox.nix"
-      ];
-      # Stops together with the proxy, its only user.
-      StopWhenUnneeded = true;
+    menuName = lib.mkOption {
+      type = lib.types.str;
+      default = "Antigravity (sandbox)";
+      description = "The app menu's name for Antigravity Desktop, which only runs inside the sandbox.";
     };
-    Service = {
-      ExecStart = "${lib.getExe agent-sandbox} --config ${sandboxConfig} agent-sandbox-seed t3 serve --host 127.0.0.1 --port ${toString serverPort} --no-browser";
-      # Ready once the port accepts connections, so the proxy's first connection succeeds.
-      ExecStartPost = "${pkgs.bash}/bin/bash -c 'for i in $(${pkgs.coreutils}/bin/seq 300); do (exec 3<>/dev/tcp/127.0.0.1/${toString serverPort}) 2>/dev/null && exit 0; ${pkgs.coreutils}/bin/sleep 0.2; done; exit 1'";
-      # The server prints pairing details on stdout; keep them out of the journal.
-      StandardOutput = "null";
+    menuComment = lib.mkOption {
+      type = lib.types.str;
+      default = "Antigravity Desktop inside the agent sandbox";
+      description = "The app menu's description for Antigravity Desktop.";
     };
   };
 
-  systemd.user.services.rem-apply = {
-    Unit = {
-      Description = "Review the agent's last commit and switch to it after the user approves";
-      # The switch and Home Manager activation it runs may change this unit; restarting it would kill
-      # the run in progress.
-      X-RestartIfChanged = false;
+  config = lib.mkIf cfg.enable {
+    home.packages = [
+      agent-sandbox
+      rem-cli # also in home/base.nix; listed so this module stands alone
+      pkgs.zed-editor
+    ];
+
+    # Antigravity Desktop, always inside the sandbox (it is not installed on the host). Also opens
+    # its antigravity:// login links: a second copy hands them to the running one.
+    xdg.desktopEntries.antigravity-sandbox = {
+      name = cfg.menuName;
+      comment = cfg.menuComment;
+      exec = "${lib.getExe agent-sandbox} --config ${sandboxConfig} agent-sandbox-seed antigravity %U";
+      icon = "${agent-sandbox.antigravity-hub}/share/icons/hicolor/512x512/apps/antigravity.png";
+      categories = [ "Development" ];
+      mimeType = [ "x-scheme-handler/antigravity" ];
+      settings.StartupWMClass = "Antigravity";
     };
-    Service = {
-      Type = "oneshot";
-      ExecStart = "${agent-sandbox}/bin/rem-apply-ui";
-      TimeoutStartSec = "1h";
+    xdg.mimeApps.defaultApplications."x-scheme-handler/antigravity" = [
+      "antigravity-sandbox.desktop"
+    ];
+
+    # Home Manager's activation (sd-switch) restarts the user units that changed, so a new sandbox
+    # takes effect on switch.
+    systemd.user.sockets.agent-sandbox = {
+      Unit.Description = "T3 Code sandbox environment (${cfg.name})";
+      Socket = {
+        ListenStream = "127.0.0.1:3774";
+        Service = "agent-sandbox-proxy.service";
+      };
+      Install.WantedBy = [ "sockets.target" ];
+    };
+
+    systemd.user.services.agent-sandbox-proxy = {
+      Unit = {
+        Description = "Forward T3 connections to the sandboxed server; exit when idle";
+        Requires = [ "agent-sandbox-server.service" ];
+        After = [ "agent-sandbox-server.service" ];
+      };
+      Service.ExecStart = "${pkgs.systemd}/lib/systemd/systemd-socket-proxyd --exit-idle-time=10min 127.0.0.1:${toString serverPort}";
+    };
+
+    systemd.user.services.agent-sandbox-server = {
+      Unit = {
+        Description = "T3 Code server inside the agent sandbox";
+        Documentation = [
+          "file://${config.home.homeDirectory}/nixos-config/home/agent-sandbox.nix"
+        ];
+        # Stops together with the proxy, its only user.
+        StopWhenUnneeded = true;
+      };
+      Service = {
+        ExecStart = "${lib.getExe agent-sandbox} --config ${sandboxConfig} agent-sandbox-seed t3 serve --host 127.0.0.1 --port ${toString serverPort} --no-browser";
+        # Ready once the port accepts connections, so the proxy's first connection succeeds.
+        ExecStartPost = "${pkgs.bash}/bin/bash -c 'for i in $(${pkgs.coreutils}/bin/seq 300); do (exec 3<>/dev/tcp/127.0.0.1/${toString serverPort}) 2>/dev/null && exit 0; ${pkgs.coreutils}/bin/sleep 0.2; done; exit 1'";
+        # The server prints pairing details on stdout; keep them out of the journal.
+        StandardOutput = "null";
+      };
+    };
+
+    systemd.user.services.rem-apply = {
+      Unit = {
+        Description = "Review the agent's last commit and switch to it after the user approves";
+        # The switch and Home Manager activation it runs may change this unit; restarting it would kill
+        # the run in progress.
+        X-RestartIfChanged = false;
+      };
+      Service = {
+        Type = "oneshot";
+        ExecStart = "${agent-sandbox}/bin/rem-apply-ui";
+        TimeoutStartSec = "1h";
+      };
     };
   };
 }

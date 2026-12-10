@@ -1,6 +1,6 @@
 # Booting: systemd-boot and the kernel. The kernel is CachyOS's (latest + Clang ThinLTO + BORE +
 # x86_64-v3) from nix-cachyos-kernel, downloaded prebuilt from the lantian cache instead of
-# compiled (hours).
+# compiled (hours). Another kernel is one line: `boot.kernelPackages = pkgs.linuxPackages_latest;`.
 {
   lib,
   pkgs,
@@ -10,11 +10,11 @@
 
 {
   boot.loader.systemd-boot = {
-    enable = true;
+    enable = lib.mkDefault true;
     # Editing the kernel cmdline at boot allows `init=/bin/sh` (root without password).
     editor = false;
     # Keep the ESP from filling up with old kernels/initrds.
-    configurationLimit = 10;
+    configurationLimit = lib.mkDefault 10;
   };
   boot.loader.efi.canTouchEfiVariables = lib.mkDefault true;
 
@@ -27,5 +27,5 @@
     inputs.nix-cachyos-kernel.overlays.pinned
   ];
 
-  boot.kernelPackages = pkgs.cachyosKernels.linuxPackages-cachyos-latest-lto-x86_64-v3;
+  boot.kernelPackages = lib.mkDefault pkgs.cachyosKernels.linuxPackages-cachyos-latest-lto-x86_64-v3;
 }

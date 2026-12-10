@@ -55,64 +55,66 @@ let
   qmlCache = "${config.xdg.cacheHome}/quickshell/qmlcache";
 in
 {
-  # A linked plugin the saved shell.json does not list stays off on a new install.
-  warnings = map (
-    drv:
-    "rem-shell: ${drv.id} is installed but the saved shell.json does not turn it on: "
-    + "enable it (`omarchy plugin enable ${drv.id}`), then `rem-sync save`."
-  ) (lib.filter (drv: !lib.elem drv.id listedPlugins) plugins);
+  config = lib.mkIf config.rem.desktop.enable {
+    # A linked plugin the saved shell.json does not list stays off on a new install.
+    warnings = map (
+      drv:
+      "rem-shell: ${drv.id} is installed but the saved shell.json does not turn it on: "
+      + "enable it (`omarchy plugin enable ${drv.id}`), then `rem-sync save`."
+    ) (lib.filter (drv: !lib.elem drv.id listedPlugins) plugins);
 
-  # Omarchy's menu extension (loaded live over pkgs/omarchy's empty base menu).
-  xdg.configFile."omarchy/extensions/omarchy-menu.jsonc" = {
-    source = ./rem-shell/omarchy-menu.jsonc;
-    onChange = "/run/current-system/sw/bin/omarchy-menu refresh 2>/dev/null || true";
-  };
+    # Omarchy's menu extension (loaded live over pkgs/omarchy's empty base menu).
+    xdg.configFile."omarchy/extensions/omarchy-menu.jsonc" = {
+      source = ./rem-shell/omarchy-menu.jsonc;
+      onChange = "/run/current-system/sw/bin/omarchy-menu refresh 2>/dev/null || true";
+    };
 
-  # Links each plugin as pluginDir/<id> (a home.file link would be rewritten every generation,
-  # reloading every plugin). Reconcile only: a right link is left alone, a real directory or file
-  # there (a plugin being developed, or one from `omarchy plugin add`) is the user's, and links
-  # of plugins no longer declared are removed.
-  home.activation.remShellPlugins = lib.hm.dag.entryAfter [ "remSyncSeed" ] ''
-    # Activation is one bash script: every variable here is prefixed to keep it apart.
-    remShellPlugins_pluginDir=${lib.escapeShellArg pluginDir}
-    remShellPlugins_managedList=${lib.escapeShellArg managedList}
-    remShellPlugins_declared=""
-    # Set when a plugin the shell may be running now points at another version.
-    remShellPluginsReplaced=""
-    [ -d "$remShellPlugins_pluginDir" ] || run mkdir -p "$remShellPlugins_pluginDir"
-    ${lib.concatMapStrings (drv: ''
-      remShellPlugins_id=${lib.escapeShellArg drv.id}
-      remShellPlugins_target=$(readlink -f ${drv}/plugin)
-      remShellPlugins_declared+="$remShellPlugins_id"$'\n'
-      if [ -e "$remShellPlugins_pluginDir/$remShellPlugins_id" ] && [ ! -L "$remShellPlugins_pluginDir/$remShellPlugins_id" ]; then
-        echo "remShellPlugins: $remShellPlugins_pluginDir/$remShellPlugins_id is not a link, left as is"
-      elif [ "$(readlink "$remShellPlugins_pluginDir/$remShellPlugins_id" 2>/dev/null || true)" != "$remShellPlugins_target" ]; then
-        [ -L "$remShellPlugins_pluginDir/$remShellPlugins_id" ] && remShellPluginsReplaced=1
-        run ln -sfn "$remShellPlugins_target" "$remShellPlugins_pluginDir/$remShellPlugins_id"
-      fi
-    '') plugins}
-    if [ -f "$remShellPlugins_managedList" ]; then
-      while IFS= read -r remShellPlugins_old; do
-        [ -n "$remShellPlugins_old" ] || continue
-        if ! grep -qxF -- "$remShellPlugins_old" <<<"$remShellPlugins_declared" && [ -L "$remShellPlugins_pluginDir/$remShellPlugins_old" ]; then
-          run rm -f "$remShellPlugins_pluginDir/$remShellPlugins_old"
+    # Links each plugin as pluginDir/<id> (a home.file link would be rewritten every generation,
+    # reloading every plugin). Reconcile only: a right link is left alone, a real directory or file
+    # there (a plugin being developed, or one from `omarchy plugin add`) is the user's, and links
+    # of plugins no longer declared are removed.
+    home.activation.remShellPlugins = lib.hm.dag.entryAfter [ "remSyncSeed" ] ''
+      # Activation is one bash script: every variable here is prefixed to keep it apart.
+      remShellPlugins_pluginDir=${lib.escapeShellArg pluginDir}
+      remShellPlugins_managedList=${lib.escapeShellArg managedList}
+      remShellPlugins_declared=""
+      # Set when a plugin the shell may be running now points at another version.
+      remShellPluginsReplaced=""
+      [ -d "$remShellPlugins_pluginDir" ] || run mkdir -p "$remShellPlugins_pluginDir"
+      ${lib.concatMapStrings (drv: ''
+        remShellPlugins_id=${lib.escapeShellArg drv.id}
+        remShellPlugins_target=$(readlink -f ${drv}/plugin)
+        remShellPlugins_declared+="$remShellPlugins_id"$'\n'
+        if [ -e "$remShellPlugins_pluginDir/$remShellPlugins_id" ] && [ ! -L "$remShellPlugins_pluginDir/$remShellPlugins_id" ]; then
+          echo "remShellPlugins: $remShellPlugins_pluginDir/$remShellPlugins_id is not a link, left as is"
+        elif [ "$(readlink "$remShellPlugins_pluginDir/$remShellPlugins_id" 2>/dev/null || true)" != "$remShellPlugins_target" ]; then
+          [ -L "$remShellPlugins_pluginDir/$remShellPlugins_id" ] && remShellPluginsReplaced=1
+          run ln -sfn "$remShellPlugins_target" "$remShellPlugins_pluginDir/$remShellPlugins_id"
         fi
-      done <"$remShellPlugins_managedList"
-    fi
-    if [ -z "''${DRY_RUN:-}" ] && ! printf '%s' "$remShellPlugins_declared" | cmp -s - "$remShellPlugins_managedList"; then
-      printf '%s' "$remShellPlugins_declared" >"$remShellPlugins_managedList"
-    fi
-  '';
-
-  # A replaced plugin needs a shell restart: its reload (on any change in pluginDir) would get the
-  # old code back from Qt's cache (see qmlCache). The cache is only a speed-up; Qt rebuilds it.
-  home.activation.remShellRestart = lib.hm.dag.entryAfter [ "remShellPlugins" ] ''
-    if [ -n "$remShellPluginsReplaced" ]; then
-      run rm -rf ${lib.escapeShellArg qmlCache}
-      if [ -z "''${DRY_RUN:-}" ] && /run/current-system/sw/bin/omarchy-shell shell ping >/dev/null 2>&1; then
-        echo "remShellRestart: a shell plugin changed; restarting Omarchy's shell"
-        /run/current-system/sw/bin/omarchy-restart-shell >/dev/null 2>&1 || true
+      '') plugins}
+      if [ -f "$remShellPlugins_managedList" ]; then
+        while IFS= read -r remShellPlugins_old; do
+          [ -n "$remShellPlugins_old" ] || continue
+          if ! grep -qxF -- "$remShellPlugins_old" <<<"$remShellPlugins_declared" && [ -L "$remShellPlugins_pluginDir/$remShellPlugins_old" ]; then
+            run rm -f "$remShellPlugins_pluginDir/$remShellPlugins_old"
+          fi
+        done <"$remShellPlugins_managedList"
       fi
-    fi
-  '';
+      if [ -z "''${DRY_RUN:-}" ] && ! printf '%s' "$remShellPlugins_declared" | cmp -s - "$remShellPlugins_managedList"; then
+        printf '%s' "$remShellPlugins_declared" >"$remShellPlugins_managedList"
+      fi
+    '';
+
+    # A replaced plugin needs a shell restart: its reload (on any change in pluginDir) would get the
+    # old code back from Qt's cache (see qmlCache). The cache is only a speed-up; Qt rebuilds it.
+    home.activation.remShellRestart = lib.hm.dag.entryAfter [ "remShellPlugins" ] ''
+      if [ -n "$remShellPluginsReplaced" ]; then
+        run rm -rf ${lib.escapeShellArg qmlCache}
+        if [ -z "''${DRY_RUN:-}" ] && /run/current-system/sw/bin/omarchy-shell shell ping >/dev/null 2>&1; then
+          echo "remShellRestart: a shell plugin changed; restarting Omarchy's shell"
+          /run/current-system/sw/bin/omarchy-restart-shell >/dev/null 2>&1 || true
+        fi
+      fi
+    '';
+  };
 }

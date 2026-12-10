@@ -84,7 +84,12 @@
             system = "x86_64-linux";
             config.allowUnfree = true;
           };
-          extraSpecialArgs = { inherit inputs hostName; };
+          extraSpecialArgs = {
+            inherit inputs hostName;
+            # The host's system config: home/ modules follow its switches (rem.<module>.enable),
+            # as when Home Manager runs inside NixOS.
+            osConfig = self.nixosConfigurations.${hostName}.config;
+          };
           modules = [
             ./home
             ./user/home.nix

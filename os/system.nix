@@ -1,6 +1,6 @@
 # The system's management and memory: nix's settings, nh (rebuilds and cleanup), unfree packages
 # and zram as swap.
-{ ... }:
+{ lib, ... }:
 
 {
   nix.settings = {
@@ -8,7 +8,7 @@
       "nix-command"
       "flakes"
     ];
-    auto-optimise-store = true;
+    auto-optimise-store = lib.mkDefault true;
   };
 
   # nh: friendlier nixos-rebuild (`nh os switch` shows a package diff before activating).
@@ -17,19 +17,19 @@
   programs.nh = {
     enable = true;
     clean = {
-      enable = true;
-      dates = "weekly";
-      extraArgs = "--keep-since 14d --keep 5";
+      enable = lib.mkDefault true;
+      dates = lib.mkDefault "weekly";
+      extraArgs = lib.mkDefault "--keep-since 14d --keep 5";
     };
   };
 
   # Its channel-based database does not work with flakes; nix-index (Home Manager) replaces it.
-  programs.command-not-found.enable = false;
+  programs.command-not-found.enable = lib.mkDefault false;
 
-  nixpkgs.config.allowUnfree = true;
+  nixpkgs.config.allowUnfree = lib.mkDefault true;
 
   # Swap is compressed RAM (zram), not a partition or a file.
-  zramSwap.enable = true;
+  zramSwap.enable = lib.mkDefault true;
   # The CachyOS kernel turns zswap on; in front of zram it compresses every page twice
   # (Omarchy: etc/tmpfiles.d/omarchy-zswap.conf).
   boot.kernelParams = [ "zswap.enabled=0" ];
