@@ -49,6 +49,10 @@
 
   nixpkgs.config.allowUnfree = true;
 
+  # /tmp in RAM (default cap: 50%), as CachyOS does on SSDs: empty after every boot and no
+  # writes to the SSD. Nix builds in /nix/var/nix/builds, so large builds don't need it.
+  boot.tmp.useTmpfs = true;
+
   zramSwap.enable = true;
   # The CachyOS kernel turns zswap on; in front of zram it compresses every page twice
   # (Omarchy: etc/tmpfiles.d/omarchy-zswap.conf).
