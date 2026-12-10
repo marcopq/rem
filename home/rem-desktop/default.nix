@@ -6,7 +6,12 @@
 # so changes made in the desktop survive `nh home switch`. Delete one to get the default back.
 # Those rem-sync keeps in this repo are seeded from the saved copy: use `rem-sync restore` for
 # them instead.
-{ lib, ... }:
+{
+  config,
+  lib,
+  osConfig,
+  ...
+}:
 
 {
   imports = [
@@ -15,28 +20,40 @@
     ./rem-theme.nix
   ];
 
-  # Omarchy's apps: Folio for folders, Omaview for images.
-  xdg.mimeApps.defaultApplications = {
-    "inode/directory" = [ "folio.desktop" ];
-  }
-  // lib.genAttrs [
-    "image/png"
-    "image/jpeg"
-    "image/gif"
-    "image/webp"
-    "image/bmp"
-    "image/tiff"
-    "image/svg+xml"
-    "image/x-icon"
-    "image/x-tga"
-    "image/x-portable-pixmap"
-    "image/x-portable-graymap"
-    "image/x-portable-bitmap"
-    "image/x-xbitmap"
-    "image/x-xpixmap"
-    "image/heif"
-    "image/heic"
-    "image/avif"
-    "image/jxl"
-  ] (_: [ "omaview.desktop" ]);
+  options.rem.desktop.enable = lib.mkOption {
+    type = lib.types.bool;
+    default = osConfig.rem.desktop.enable;
+    defaultText = lib.literalExpression "osConfig.rem.desktop.enable";
+    description = "Whether to set up rem's desktop, user side. Follows the system's switch.";
+  };
+
+  config = lib.mkIf config.rem.desktop.enable {
+    # Omarchy's apps: Folio for folders, Omaview for images.
+    # mkDefault: an app the user picks replaces these instead of being added after them.
+    xdg.mimeApps.defaultApplications = lib.mapAttrs (_: lib.mkDefault) (
+      {
+        "inode/directory" = [ "folio.desktop" ];
+      }
+      // lib.genAttrs [
+        "image/png"
+        "image/jpeg"
+        "image/gif"
+        "image/webp"
+        "image/bmp"
+        "image/tiff"
+        "image/svg+xml"
+        "image/x-icon"
+        "image/x-tga"
+        "image/x-portable-pixmap"
+        "image/x-portable-graymap"
+        "image/x-portable-bitmap"
+        "image/x-xbitmap"
+        "image/x-xpixmap"
+        "image/heif"
+        "image/heic"
+        "image/avif"
+        "image/jxl"
+      ] (_: [ "omaview.desktop" ])
+    );
+  };
 }

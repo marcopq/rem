@@ -8,9 +8,10 @@ repos (the user's taking the distro as an input).
 
 - `flake.nix`: builds each host's system from `os/`, `user/` and `hosts/<host>/`, and its Home
   Manager from `home/`, `user/` and `hosts/<host>/home.nix`.
-- `os/`: the distro's system (NixOS) modules. `os/default.nix` imports those every host gets and
-  declares rem's own options (`rem.*`).
+- `os/`: the distro's system (NixOS) modules. `os/default.nix` imports them for every host (keyd,
+  for now, only the host that uses it).
 - `home/`: the distro's Home Manager modules, run standalone (`nh home switch`, no password).
+  `home/default.nix` imports all of them.
 - `rem-desktop/`, in both `os/` and `home/`: the desktop, split into the same pieces on both
   sides (Hyprland, Omarchy's shell, the theme).
 - `user/`: the user's own settings, the same on every host (account, git identity, language,
@@ -32,3 +33,15 @@ repos (the user's taking the distro as an input).
 - The distro never names the user or holds their choices: it reads the user from `rem.user` (or
   Home Manager's `home.username`), and personal values go in `user/`.
 - The same on every machine goes in `user/`; only on one goes in `hosts/<host>/`.
+
+## Switches and defaults
+
+The user changes the distro from `user/` and `hosts/<host>/` without `lib.mkForce`:
+
+- A module that can be turned off has a switch, `rem.<module>.enable`, and puts its settings under
+  `lib.mkIf`. The minimum every system needs (boot, system, network, packages) has none.
+- Switches are set on the system side. Home Manager gets the host's system config as `osConfig`
+  and the `home/` switch of the same name follows it.
+- A setting that holds one value (on/off, a number, a name, a package) and that the user may want
+  different is set with `lib.mkDefault`. Lists and attribute sets merge and need nothing.
+  Security settings are not defaults.

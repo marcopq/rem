@@ -1,5 +1,6 @@
-# The system every host shares: imports the os/ modules all hosts use, declares the distro's own
-# options and defines `ownPkgs` (the flake's own packages, ../pkgs) once for every os/ module.
+# The system every host shares: imports the os/ modules (those that can be turned off have a
+# switch, rem.<module>.enable; keyd, for now, only the host that uses it), declares rem.user and defines `ownPkgs` (the flake's own packages,
+# ../pkgs) once for every os/ module.
 # hosts/<host>/default.nix adds only what differs. Added to every host by mkHost in flake.nix.
 {
   config,
@@ -11,12 +12,17 @@
 
 {
   imports = [
-    ./base.nix
-    ./kernel.nix
+    ./boot.nix
+    ./system.nix
+    ./network.nix
+    ./audio.nix
+    ./packages.nix
     ./tuning.nix
     ./rem-desktop
     ./gaming.nix
     ./ssh.nix
+    ./nvidia.nix
+    ./agents.nix
   ];
 
   options.rem.user = lib.mkOption {
