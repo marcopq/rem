@@ -257,7 +257,7 @@ has ">[[:space:]]*[\"']?$devs" && block "write to a device"
 has "(^|[[:space:];&|(])tee[[:space:]]([^;&|]*[[:space:]])?[\"']?$devs" && block "write to a device"
 # Disks this host must never touch: old Bazzite, Extra, Almacen (by-id and fs UUIDs).
 has 'SKC3000S1024G|CT2000P3SSD8|WD10EZEX|2355ce43-568a|e1fb76ac-1a48' && block "protected disk"
-has '(^|[[:space:];&|])rm[[:space:]]+(-[[:alnum:]-]*[[:space:]]+)*(/|~|\$HOME|/home(/marco)?|/mnt(/[^[:space:]/]+)?|/nix|/etc|/boot)/?\*?([[:space:]]|$)' &&
+has '(^|[[:space:];&|])rm[[:space:]]+(-[[:alnum:]-]*[[:space:]]+)*(/|~|\$HOME|/home(/[^[:space:]/]+)?|/mnt(/[^[:space:]/]+)?|/nix|/etc|/boot)/?\*?([[:space:]]|$)' &&
   block "rm on a top-level path"
 has 'btrfs[[:space:]]+(subvolume|subvol|sub)[[:space:]]+(delete|del)|btrfs[[:space:]]+(rescue|device[[:space:]]+(add|remove|delete))|btrfs[[:space:]]+check[[:space:]].*--repair' &&
   block "destructive btrfs"
