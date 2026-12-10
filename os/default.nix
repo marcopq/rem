@@ -11,8 +11,11 @@
 
 {
   imports = [
-    ./base.nix
-    ./kernel.nix
+    ./boot.nix
+    ./system.nix
+    ./network.nix
+    ./audio.nix
+    ./packages.nix
     ./tuning.nix
     ./rem-desktop
     ./gaming.nix

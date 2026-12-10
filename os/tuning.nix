@@ -14,11 +14,6 @@
   # writes to the SSD. Nix builds in /nix/var/nix/builds, so large builds don't need it.
   boot.tmp.useTmpfs = true;
 
-  zramSwap.enable = true;
-  # The CachyOS kernel turns zswap on; in front of zram it compresses every page twice
-  # (Omarchy: etc/tmpfiles.d/omarchy-zswap.conf).
-  boot.kernelParams = [ "zswap.enabled=0" ];
-
   # From Omarchy's etc/sysctl.d/99-omarchy-sysctl.conf.
   boot.kernel.sysctl = {
     # Writeback in 64M/256M batches instead of 10%/20% of RAM (~3/6 GiB), which flush in
