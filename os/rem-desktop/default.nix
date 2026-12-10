@@ -30,7 +30,7 @@ in
   # xdg-terminal-exec reads Omarchy's hyprland-xdg-terminals.list (foot) from here.
   environment.pathsToLink = [ "/share/xdg-terminal-exec" ];
 
-  # Omarchy's apps (system-wide: the Qt ones have to match the system's Qt): foot as the terminal,
+  # Omarchy's apps (system-wide, like the rest of the desktop): foot as the terminal,
   # Folio as the file manager, Omacalc, Omasnap for screenshots, Omaview for images, and the
   # tools its keybindings and menu start.
   environment.systemPackages = [

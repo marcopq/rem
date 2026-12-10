@@ -25,7 +25,8 @@ repos (the user's taking the distro as an input).
 - `os/` is for what needs root: services, drivers, disks, kernel, `/etc`, the agents' policy.
   Packages go there too, except those the user wants to update often without a password.
 - `home/` is for the user's settings under `~` (dotfiles, `~/.config`) and the apps updated often
-  without a password. Never Qt apps: they must match the system's Qt.
+  without a password. Home Manager uses the same nixpkgs as the system, as long as it is never
+  applied ahead of it.
 - A topic with a system and a user side has a module of the same name in `os/` and `home/`.
 - One topic per module, named by what it does, not where it comes from.
 - The distro never names the user or holds their choices: it reads the user from `rem.user` (or
