@@ -1,4 +1,4 @@
-{ pkgs, ... }:
+{ pkgs, ownPkgs, ... }:
 
 {
   programs.steam = {
@@ -21,6 +21,10 @@
 
   environment.systemPackages = [
     pkgs.mangohud
+    # CachyOS's DLSS wrappers for one game's launch options: `dlss-swapper %command%` (latest
+    # DLSS DLLs and presets) or `dlss-swapper-dll %command%` (latest presets, the game's DLLs).
+    # Steam's FHS sandbox keeps the system PATH, so it finds them.
+    ownPkgs.cachyos-settings
   ];
 
   # NT synchronization primitives in the kernel: Wine/Proton use /dev/ntsync when it exists

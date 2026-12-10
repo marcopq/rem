@@ -22,6 +22,7 @@ rec {
     inherit hostName rem-cli;
     inherit (inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}) antigravity-hub;
   };
+  cachyos-settings = pkgs.callPackage ./cachyos-settings { src = inputs.cachyos-settings; };
   folio = pkgs.callPackage "${inputs.nixarchy}/pkgs/apps/folio.nix" { };
   omacalc = pkgs.callPackage "${inputs.nixarchy}/pkgs/apps/omacalc.nix" { };
   omarchy-speedtest = pkgs.callPackage "${inputs.nixarchy}/pkgs/apps/omarchy-speedtest.nix" { };

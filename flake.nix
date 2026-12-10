@@ -36,6 +36,12 @@
       url = "github:olafkfreund/nixarchy";
       flake = false;
     };
+
+    # CachyOS's system settings and scripts; pkgs/cachyos-settings installs the ones we use.
+    cachyos-settings = {
+      url = "github:CachyOS/CachyOS-Settings";
+      flake = false;
+    };
   };
 
   outputs =

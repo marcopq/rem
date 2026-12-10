@@ -29,6 +29,22 @@
         "type": "github"
       }
     },
+    "cachyos-settings": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1796635987,
+        "narHash": "sha256-Ez7PecXuteqHMjC22rXNafih8Gw9bVddGvrRw7jpw08=",
+        "owner": "CachyOS",
+        "repo": "CachyOS-Settings",
+        "rev": "984681c7d143641944ab7caf50817017bcd2af8d",
+        "type": "github"
+      },
+      "original": {
+        "owner": "CachyOS",
+        "repo": "CachyOS-Settings",
+        "type": "github"
+      }
+    },
     "disko": {
       "inputs": {
         "nixpkgs": [
@@ -268,6 +284,7 @@
     },
     "root": {
       "inputs": {
+        "cachyos-settings": "cachyos-settings",
         "disko": "disko",
         "home-manager": "home-manager",
         "llm-agents": "llm-agents",
