@@ -1,7 +1,7 @@
 # Hyprland, user side: the entry file (Omarchy's config plus this machine's overrides) and
-# screen-off on idle. The system side is os/hyprland.nix. The keyboard layout Omarchy's config
-# reads (~/.config/omarchy/keyboard-layouts, Spanish) is configured from the desktop and kept in
-# ./hyprland/keyboard-layouts (home/rem-sync.nix).
+# screen-off on idle. The system side is os/rem-desktop/hyprland.nix. The keyboard layout Omarchy's
+# config reads (~/.config/omarchy/keyboard-layouts, Spanish) is configured from the desktop and
+# kept in ./hyprland/keyboard-layouts with rem-sync.
 { ... }:
 
 {

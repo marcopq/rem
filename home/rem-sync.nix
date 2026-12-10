@@ -9,7 +9,7 @@
 #
 # A file copied from Omarchy names its original (`upstream`): when an update changes it,
 # rem-update runs `rem-sync upstream`, which merges Omarchy's change into the saved copy (or, for
-# JSON, only shows it). Imported by home/rem-desktop.nix.
+# JSON, only shows it).
 {
   config,
   lib,
@@ -22,17 +22,17 @@ let
   # reader does not watch it, the command `rem-sync restore` runs after putting it back (`reload`);
   # for one that started as Omarchy's, its path in Omarchy's source (`upstream`).
   files = {
-    # Omarchy's shell: the bar, the dock, idle and the disabled plugins (see home/rem-shell.nix).
+    # Omarchy's shell: the bar, the dock, idle and the disabled plugins (see rem-shell.nix).
     ".config/omarchy/shell.json" = {
-      saved = "home/rem-shell/shell.json";
+      saved = "home/rem-desktop/rem-shell/shell.json";
       upstream = "config/omarchy/shell.json";
     };
-    # The shell's text size over the theme's (see home/rem-shell.nix).
-    ".config/omarchy/shell.toml".saved = "home/rem-shell/shell.toml";
+    # The shell's text size over the theme's (see rem-shell.nix).
+    ".config/omarchy/shell.toml".saved = "home/rem-desktop/rem-shell/shell.toml";
     # The keyboard layout Omarchy's Hyprland config reads (default/hypr/keyboard.lua). Omarchy's
     # keyboard settings rewrite it and reload Hyprland, which reads it only then.
     ".config/omarchy/keyboard-layouts" = {
-      saved = "home/hyprland/keyboard-layouts";
+      saved = "home/rem-desktop/hyprland/keyboard-layouts";
       reload = "/run/current-system/sw/bin/hyprctl reload";
     };
     # foot's settings, which include the current theme's colours. Omarchy's font and text-size

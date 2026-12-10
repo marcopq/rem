@@ -1,9 +1,9 @@
 # rem's side of Omarchy's shell (Quickshell): the shell plugins from pkgs/rem-plugins and Omarchy's
-# menu. Imported by home/rem-desktop.nix.
+# menu.
 #
 # The layout, ~/.config/omarchy/shell.json, is the shell's own file (the bar, Setup,
 # `omarchy plugin` and `omarchy dock` rewrite it): it is configured from the desktop and saved in
-# ./rem-shell/shell.json with `rem-sync save` (home/rem-sync.nix seeds it from there). Its format
+# ./rem-shell/shell.json with `rem-sync save` (rem-sync's module seeds it from there). Its format
 # is docs/omarchy-shell.md in Omarchy. The saved copy holds, among the rest:
 # - which plugins are on: a rem.* plugin linked here runs only once shell.json lists it (in
 #   bar.layout, like rem.taskbar, or in plugins; enable a new one with `omarchy plugin enable
@@ -12,7 +12,7 @@
 #   dev-gallery (coding agents use T3 Code), fingerprint, remote-session and battery (a desktop).
 # - idle: screensaver and lock 0 disable each one (shell/plugins/services/idle/Service.qml):
 #   Omarchy's screensaver is not packaged and the screen never locks on idle. The screen still
-#   turns off when idle: services.hypridle in home/hyprland.nix.
+#   turns off when idle: services.hypridle in ./hyprland.nix.
 # - dock.visibility "off": the bar's taskbar (rem.taskbar) replaces the dock, which never maps its
 #   window (DockModel.js normalizeVisibility, DockWindow.qml `present`). The dock plugin stays
 #   enabled: it holds the app grid that Menu > Apps and Super+Alt+Space open (`omarchy.dock apps`).
@@ -58,7 +58,7 @@ in
   # A linked plugin the saved shell.json does not list stays off on a new install.
   warnings = map (
     drv:
-    "rem-shell: ${drv.id} is installed but home/rem-shell/shell.json does not turn it on: "
+    "rem-shell: ${drv.id} is installed but the saved shell.json does not turn it on: "
     + "enable it (`omarchy plugin enable ${drv.id}`), then `rem-sync save`."
   ) (lib.filter (drv: !lib.elem drv.id listedPlugins) plugins);
 

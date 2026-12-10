@@ -228,7 +228,7 @@ end)
 -- Matched by class: Omarchy's "game" tag (apps/games.lua) is set too late to pick the workspace.
 o.window("^(steam_app_\\d+|steam_proton)$", { workspace = "emptyn" })
 
--- Calculator (omacalc, installed by os/hyprland.nix).
+-- Calculator (omacalc, one of Omarchy's apps installed system-wide).
 o.bind("SUPER + SHIFT + Q", "Calculator", "omacalc")
 o.bind("XF86Calculator", "Calculator", "omacalc")
 
