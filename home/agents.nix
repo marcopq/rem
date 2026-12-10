@@ -14,6 +14,8 @@
 
 let
   cfg = config.rem.agents;
+  # The system's list (os/agents.nix), so the policy and Antigravity always agree.
+  inherit (osConfig.rem.agents) browserData;
 
   # Omarchy's skill for writing shell plugins (pkgs/rem-plugins), from its light source.
   makePluginSkill = "${ownPkgs.omarchySrc}/default/agents/skills/omarchy-make-plugin";
@@ -35,7 +37,7 @@ let
           ".ssh"
           ".local/share/keyrings"
         ]
-        ++ cfg.browserData
+        ++ browserData
       );
     };
   };
@@ -45,20 +47,11 @@ let
   antigravityHooks = ../.agents/hooks.json;
 in
 {
-  options.rem.agents = {
-    enable = lib.mkOption {
-      type = lib.types.bool;
-      default = osConfig.rem.agents.enable;
-      defaultText = lib.literalExpression "osConfig.rem.agents.enable";
-      description = "Whether to install the coding agents. Follows the system's switch.";
-    };
-
-    browserData = lib.mkOption {
-      type = lib.types.listOf lib.types.str;
-      default = osConfig.rem.agents.browserData;
-      defaultText = lib.literalExpression "osConfig.rem.agents.browserData";
-      description = "The browsers' data folders agents must not read. Follows the system's list.";
-    };
+  options.rem.agents.enable = lib.mkOption {
+    type = lib.types.bool;
+    default = osConfig.rem.agents.enable;
+    defaultText = lib.literalExpression "osConfig.rem.agents.enable";
+    description = "Whether to install the coding agents. Follows the system's switch.";
   };
 
   config = lib.mkMerge [

@@ -131,10 +131,13 @@ let
         readWrite = [ ];
         # App data the agent has no use for: the browsers' (cookies, saved passwords) and T3 Desktop's
         # backend state.
-        hide = map (dir: "~/${dir}") config.rem.agents.browserData ++ [
-          "~/.config/t3code-v2"
-          "~/.config/t3code-backend-recovery"
-        ];
+        # Only those under ~/.config: nothing else of the host's home is mounted.
+        hide =
+          map (dir: "~/${dir}") (lib.filter (lib.hasPrefix ".config/") osConfig.rem.agents.browserData)
+          ++ [
+            "~/.config/t3code-v2"
+            "~/.config/t3code-backend-recovery"
+          ];
       };
       # Session bus methods it may call (xdg-dbus-proxy --call rules); starting rem-apply is
       # always allowed.

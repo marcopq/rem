@@ -8,7 +8,8 @@ repos (the user's taking the distro as an input).
 
 - `flake.nix`: builds each host's system from `os/`, `user/` and `hosts/<host>/`, and its Home
   Manager from `home/`, `user/` and `hosts/<host>/home.nix`.
-- `os/`: the distro's system (NixOS) modules. `os/default.nix` imports all of them.
+- `os/`: the distro's system (NixOS) modules. `os/default.nix` imports them for every host (keyd,
+  for now, only the host that uses it).
 - `home/`: the distro's Home Manager modules, run standalone (`nh home switch`, no password).
   `home/default.nix` imports all of them.
 - `rem-desktop/`, in both `os/` and `home/`: the desktop, split into the same pieces on both

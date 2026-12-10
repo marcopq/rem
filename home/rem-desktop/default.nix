@@ -29,28 +29,31 @@
 
   config = lib.mkIf config.rem.desktop.enable {
     # Omarchy's apps: Folio for folders, Omaview for images.
-    xdg.mimeApps.defaultApplications = {
-      "inode/directory" = [ "folio.desktop" ];
-    }
-    // lib.genAttrs [
-      "image/png"
-      "image/jpeg"
-      "image/gif"
-      "image/webp"
-      "image/bmp"
-      "image/tiff"
-      "image/svg+xml"
-      "image/x-icon"
-      "image/x-tga"
-      "image/x-portable-pixmap"
-      "image/x-portable-graymap"
-      "image/x-portable-bitmap"
-      "image/x-xbitmap"
-      "image/x-xpixmap"
-      "image/heif"
-      "image/heic"
-      "image/avif"
-      "image/jxl"
-    ] (_: [ "omaview.desktop" ]);
+    # mkDefault: an app the user picks replaces these instead of being added after them.
+    xdg.mimeApps.defaultApplications = lib.mapAttrs (_: lib.mkDefault) (
+      {
+        "inode/directory" = [ "folio.desktop" ];
+      }
+      // lib.genAttrs [
+        "image/png"
+        "image/jpeg"
+        "image/gif"
+        "image/webp"
+        "image/bmp"
+        "image/tiff"
+        "image/svg+xml"
+        "image/x-icon"
+        "image/x-tga"
+        "image/x-portable-pixmap"
+        "image/x-portable-graymap"
+        "image/x-portable-bitmap"
+        "image/x-xbitmap"
+        "image/x-xpixmap"
+        "image/heif"
+        "image/heic"
+        "image/avif"
+        "image/jxl"
+      ] (_: [ "omaview.desktop" ])
+    );
   };
 }

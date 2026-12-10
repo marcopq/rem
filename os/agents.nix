@@ -51,48 +51,57 @@ in
 
     browserData = lib.mkOption {
       type = lib.types.listOf lib.types.str;
-      default = [
+      default = [ ];
+      description = ''
+        The browsers' data folders, relative to the home folder, that agents must not read
+        (cookies, saved passwords, history). A missing folder is ignored. rem lists the common
+        browsers; a list set elsewhere adds to it.
+      '';
+    };
+  };
+
+  config = lib.mkMerge [
+    {
+      # Set, not the option's default, so a browser the user adds joins these instead of
+      # replacing them. Outside mkIf: Home Manager reads it through osConfig.
+      rem.agents.browserData = [
         ".config/BraveSoftware"
         ".config/chromium"
         ".config/google-chrome"
         ".mozilla"
         ".config/mozilla"
       ];
-      description = ''
-        The browsers' data folders, relative to the home folder, that agents must not read
-        (cookies, saved passwords, history). A missing folder is ignored.
-      '';
-    };
-  };
+    }
 
-  config = lib.mkIf cfg.enable {
-    nix.settings = {
-      extra-substituters = [ "https://cache.numtide.com" ];
-      extra-trusted-public-keys = [ "niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g=" ];
-    };
-
-    # pkexec for the agents (and nh, below): Omarchy's polkit agent shows the prompt.
-    security.polkit.enablePkexecWrapper = true;
-    # nh's default order would pick sudo, which prompts on a terminal the agents don't have.
-    environment.sessionVariables.NH_ELEVATION_STRATEGY = "/run/wrappers/bin/pkexec";
-
-    # Runtimes that T3 Code downloads itself (e.g. Antigravity) are generic Linux binaries.
-    programs.nix-ld.enable = true;
-
-    # Expose agent-guard on the system PATH (/run/current-system/sw/bin/agent-guard) so workspace
-    # .agents/hooks.json works identically on the host and inside the agent sandbox.
-    environment.systemPackages = [ agentGuard ];
-
-    environment.etc."claude-code/managed-settings.json".text = builtins.toJSON claudeManagedSettings;
-
-    # T3 Code policy (loaded at startup): no "Full access" threads, updates come from Nix.
-    environment.etc."t3code/policy.json".text = builtins.toJSON {
-      schemaVersion = 1;
-      organization = config.rem.user;
-      limits = {
-        maxRuntimeMode = "auto";
-        updates.mode = "off";
+    (lib.mkIf cfg.enable {
+      nix.settings = {
+        extra-substituters = [ "https://cache.numtide.com" ];
+        extra-trusted-public-keys = [ "niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g=" ];
       };
-    };
-  };
+
+      # pkexec for the agents (and nh, below): Omarchy's polkit agent shows the prompt.
+      security.polkit.enablePkexecWrapper = true;
+      # nh's default order would pick sudo, which prompts on a terminal the agents don't have.
+      environment.sessionVariables.NH_ELEVATION_STRATEGY = "/run/wrappers/bin/pkexec";
+
+      # Runtimes that T3 Code downloads itself (e.g. Antigravity) are generic Linux binaries.
+      programs.nix-ld.enable = true;
+
+      # Expose agent-guard on the system PATH (/run/current-system/sw/bin/agent-guard) so workspace
+      # .agents/hooks.json works identically on the host and inside the agent sandbox.
+      environment.systemPackages = [ agentGuard ];
+
+      environment.etc."claude-code/managed-settings.json".text = builtins.toJSON claudeManagedSettings;
+
+      # T3 Code policy (loaded at startup): no "Full access" threads, updates come from Nix.
+      environment.etc."t3code/policy.json".text = builtins.toJSON {
+        schemaVersion = 1;
+        organization = config.rem.user;
+        limits = {
+          maxRuntimeMode = "auto";
+          updates.mode = "off";
+        };
+      };
+    })
+  ];
 }

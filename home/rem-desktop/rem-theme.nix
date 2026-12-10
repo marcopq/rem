@@ -33,14 +33,14 @@ in
     # containers like Steam's, which ignore XCURSOR_THEME, fall back to it.
     home.pointerCursor = {
       enable = true;
-      name = "Adwaita";
-      package = pkgs.adwaita-icon-theme;
-      size = 24;
+      name = lib.mkDefault "Adwaita";
+      package = lib.mkDefault pkgs.adwaita-icon-theme;
+      size = lib.mkDefault 24;
     };
 
     # GTK as omarchy-theme-set-gnome leaves it for a dark theme: Adwaita-dark (GTK 3), dark
     # libadwaita, Adwaita icons. Plus the cursor.
-    dconf.settings."org/gnome/desktop/interface" = {
+    dconf.settings."org/gnome/desktop/interface" = lib.mapAttrs (_: lib.mkDefault) {
       color-scheme = "prefer-dark";
       gtk-theme = "Adwaita-dark";
       icon-theme = "Adwaita";
@@ -52,6 +52,6 @@ in
 
     # No buttons in GTK header bars: windows are closed and moved with keybindings
     # (Omarchy: install/user/first-run/gtk-window-buttons.sh).
-    dconf.settings."org/gnome/desktop/wm/preferences".button-layout = ":";
+    dconf.settings."org/gnome/desktop/wm/preferences".button-layout = lib.mkDefault ":";
   };
 }

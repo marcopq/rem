@@ -22,8 +22,8 @@ exec 4>&1 >/dev/null
 export LC_ALL=C
 emitted=0
 cmd=""
-# Folders under $HOME, besides ~/.ssh and the keyrings, that commands must not touch (the package's
-# extraSensitivePaths: the browsers' data).
+# Folders under $HOME, besides ~/.ssh and the keyrings, that Antigravity's file tools must not read
+# or write (the package's extraSensitivePaths: the browsers' data).
 extra_sensitive_paths=(@extraSensitivePaths@)
 
 emit_json() {

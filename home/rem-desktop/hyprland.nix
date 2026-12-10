@@ -18,7 +18,7 @@
     # key_press/mouse_move_enables_dpms). Started with the session's graphical-session.target (the
     # default systemdTarget), which UWSM reaches once Hyprland is up.
     services.hypridle = {
-      enable = true;
+      enable = lib.mkDefault true;
       settings = {
         # The shell owns org.freedesktop.ScreenSaver for app inhibits
         # (shell/plugins/services/idle/screensaver.py); hypridle must not claim the same name.
