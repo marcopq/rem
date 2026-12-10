@@ -58,7 +58,8 @@
         "desktop"
       ];
 
-      # Each host is ./os (what every host shares) plus ./hosts/<hostName> (its differences).
+      # Each host is ./os (the distro), ./user/os.nix (the user's own settings) and
+      # ./hosts/<hostName> (the host's differences).
       # The output name equals the hostname, so `nixos-rebuild switch --flake .` selects it automatically.
       mkHost =
         hostName:
@@ -66,13 +67,15 @@
           specialArgs = { inherit inputs; };
           modules = [
             ./os
+            ./user/os.nix
             ./hosts/${hostName}
             { networking.hostName = hostName; }
           ];
         };
 
       # Standalone Home Manager for marco (`nh home switch`, no root): only what should update
-      # without a password. ./home is shared; ./hosts/<hostName>/home.nix adds each host's differences.
+      # without a password. ./home is the distro's, ./user/home.nix the user's own settings and
+      # ./hosts/<hostName>/home.nix each host's differences.
       # The output name is user@hostname, so `nh home switch` selects it automatically.
       mkHome =
         hostName:
@@ -84,6 +87,7 @@
           extraSpecialArgs = { inherit inputs hostName; };
           modules = [
             ./home
+            ./user/home.nix
             ./hosts/${hostName}/home.nix
           ];
         };

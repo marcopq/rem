@@ -1,18 +1,17 @@
-# rem's desktop, user side: Hyprland (./hyprland.nix), Omarchy's shell (./rem-shell.nix) and the
-# theme (./rem-theme.nix), the desktop files kept in this repo (./rem-sync.nix, foot's config
-# among them), plus the default apps for Omarchy's apps. The system side is os/hyprland.nix.
+# rem's desktop, user side: imports Hyprland, Omarchy's shell and the theme, and sets Omarchy's
+# apps as the default for folders and images. The system side is os/rem-desktop, with the same
+# pieces.
 #
-# Files the desktop itself rewrites are only seeded (remLib.seedFile, ./lib.nix): copied once when
-# missing, so changes made in the desktop survive `nh home switch`. Delete one to get the default
-# back. Those listed in ./rem-sync.nix are seeded from the copy saved in this repo: use
-# `rem-sync restore` for them instead.
+# Files the desktop itself rewrites are only seeded (remLib.seedFile): copied once when missing,
+# so changes made in the desktop survive `nh home switch`. Delete one to get the default back.
+# Those rem-sync keeps in this repo are seeded from the saved copy: use `rem-sync restore` for
+# them instead.
 { lib, ... }:
 
 {
   imports = [
     ./hyprland.nix
     ./rem-shell.nix
-    ./rem-sync.nix
     ./rem-theme.nix
   ];
 

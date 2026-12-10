@@ -2,9 +2,10 @@
 # by home/agents.nix), root-owned so agents cannot change them without the password.
 # Root goes through pkexec: Omarchy's polkit agent asks the user for the password and shows the
 # command and which agent asked, so the password never passes through the agent.
-# Agents run as marco with full access to the session (screenshots, D-Bus, GPU, journal).
+# Agents run as the user, with full access to the session (screenshots, D-Bus, GPU, journal).
 # The guardrails catch mistakes and keep root a human decision; they are not a sandbox.
 {
+  config,
   lib,
   ownPkgs,
   ...
@@ -64,7 +65,7 @@ in
   # T3 Code policy (loaded at startup): no "Full access" threads, updates come from Nix.
   environment.etc."t3code/policy.json".text = builtins.toJSON {
     schemaVersion = 1;
-    organization = "marco";
+    organization = config.rem.user;
     limits = {
       maxRuntimeMode = "auto";
       updates.mode = "off";

@@ -1,8 +1,9 @@
-# The system every host shares: imports the os/ modules all hosts use and defines `ownPkgs` (the
-# flake's own packages, ../pkgs) once for every os/ module. hosts/<host>/default.nix adds only
-# what differs. Added to every host by mkHost in flake.nix.
+# The system every host shares: imports the os/ modules all hosts use, declares the distro's own
+# options and defines `ownPkgs` (the flake's own packages, ../pkgs) once for every os/ module.
+# hosts/<host>/default.nix adds only what differs. Added to every host by mkHost in flake.nix.
 {
   config,
+  lib,
   pkgs,
   inputs,
   ...
@@ -11,17 +12,20 @@
 {
   imports = [
     ./base.nix
-    ./cachyos.nix
-    ./hyprland.nix
+    ./kernel.nix
+    ./tuning.nix
+    ./rem-desktop
     ./gaming.nix
     ./ssh.nix
   ];
 
-  _module.args.ownPkgs = import ../pkgs {
+  options.rem.user = lib.mkOption {
+    type = lib.types.nonEmptyStr;
+    description = "The user the desktop is for: the login screen offers them, and policies name them.";
+  };
+
+  config._module.args.ownPkgs = import ../pkgs {
     inherit pkgs inputs;
     inherit (config.networking) hostName;
   };
-
-  # Set once at install time; never change it afterwards.
-  system.stateVersion = "27.05";
 }

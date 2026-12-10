@@ -1,7 +1,7 @@
 # rem's Omarchy shell plugins. `plugin src` checks a plugin folder the way `omarchy plugin
 # validate` does, plus that it never calls pacman or yay (neither exists here), and gives a
 # derivation with `$out/plugin` (a link to the source) and the manifest's id as its `id`
-# attribute, read at eval time. home/rem-shell.nix links each one into
+# attribute, read at eval time. The home rem-shell module links each one into
 # ~/.config/omarchy/plugins/<id>. A plugin with tests/<id>.test.js has it run with node, the
 # plugin's folder in PLUGIN.
 #

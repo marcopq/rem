@@ -1,6 +1,6 @@
-# Home Manager basics for marco on every host: user, browser, mime handlers, fish, nix-index.
+# Home Manager basics on every host: the rem-* commands, default apps, fish, nix-index. Who the
+# user is and their browser are the user's own (user/home.nix).
 {
-  pkgs,
   inputs,
   ownPkgs,
   ...
@@ -11,29 +11,15 @@
     inputs.nix-index-database.homeModules.nix-index
   ];
 
-  home.username = "marco";
-  home.homeDirectory = "/home/marco";
-  home.stateVersion = "27.05";
-
-  home.packages = with pkgs; [
-    brave-origin
+  home.packages = [
     # The user's own commands (rem-*, pkgs/rem-cli).
     ownPkgs.rem-cli
   ];
 
-  xdg.mimeApps = {
-    enable = true;
-    defaultApplications = {
-      "text/html" = [ "brave-origin.desktop" ];
-      "x-scheme-handler/http" = [ "brave-origin.desktop" ];
-      "x-scheme-handler/https" = [ "brave-origin.desktop" ];
-      "x-scheme-handler/about" = [ "brave-origin.desktop" ];
-      "x-scheme-handler/unknown" = [ "brave-origin.desktop" ];
-    };
-  };
+  xdg.mimeApps.enable = true;
   # Apps (Claude Code, System Settings, ...) rewrite this file when they register a handler;
   # without force the next activation fails because the backup from last time already exists.
-  # Handlers worth keeping are declared above or in the module that installs the app.
+  # Handlers worth keeping are declared in the module that installs the app (or user/).
   xdg.configFile."mimeapps.list".force = true;
 
   # Files from apps that are in the way on activation are renamed with this extension.

@@ -1,5 +1,5 @@
 # "desktop-aislado": a bubblewrap sandbox for coding agents, used as a second T3 Code environment.
-# The agent runs as marco but sees a private $HOME and ~/.config (ro, minus app data); no sudo
+# The agent runs as the user but sees a private $HOME and ~/.config (ro, minus app data); no sudo
 # (no_new_privs), filtered D-Bus and Wayland, read-only hyprctl. Builds go through the shared
 # nix-daemon.
 #
@@ -102,7 +102,7 @@ let
     Pushing to GitHub is done by the user outside the sandbox.
   '';
 
-  # Same Claude Code preferences as on the host (programs.claude-code in home/agents.nix).
+  # Same Claude Code preferences as on the host (programs.claude-code.settings).
   claudeSettings = pkgs.writeText "claude-settings.json" (
     builtins.toJSON config.programs.claude-code.settings
   );

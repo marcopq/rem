@@ -8,42 +8,7 @@ agents (T3 Code with Claude Code and Antigravity) on the host and in a sandbox.
 
 ## Structure
 
-```text
-flake.nix                 mkHost / mkHome: output = hostname (marco@hostname for Home Manager)
-os/                       system modules
-  default.nix               what every host shares (imports the modules all hosts use)
-  base.nix                  boot, locale, nix, audio, user marco, git + gh
-  cachyos.nix               CachyOS kernel + lantian binary cache + ananicy-cpp
-  hyprland.nix              Hyprland + Omarchy's shell, login screen and apps
-  gaming.nix                Steam + proton-cachyos + MangoHud
-  nvidia.nix                NVIDIA driver (open kernel modules)
-  ssh.nix                   OpenSSH, key-only
-  agents.nix                guardrails for coding agents (pkexec, Claude policy, guard hook)
-  keyd.nix                  key remapping (Caps Lock = Esc/Super, ç = /) (desktop)
-home/                     Home Manager for marco: own settings + apps updated without a password
-  default.nix               what every host shares (imports the modules all hosts use)
-  lib.nix                   activation helpers (seedFile, …) for the other modules
-  base.nix                  user, browser, default apps, fish
-  rem-desktop.nix           the desktop: imports the four below, plus Omarchy's apps
-  hyprland.nix, hyprland/   Hyprland config on top of Omarchy's, files the desktop reads
-  rem-shell.nix, rem-shell/ Omarchy's shell: saved layout, plugins and their settings, menu
-  rem-sync.nix              the desktop files kept in the repo with rem-sync
-  rem-theme.nix             theme (Navy), Qt and GTK settings
-  gaming.nix                MangoHud settings
-  agents.nix                T3 Code + Claude Code + Antigravity (desktop)
-  agent-sandbox.nix         sandboxed T3 environment + rem-apply (desktop): what it allows
-pkgs/                     the flake's own packages (Omarchy, Folio, Omasnap)
-  agent-sandbox/            the sandbox's programs (launcher, rem-apply, helpers) and tests
-  rem-cli/                  the user's rem-* commands and their tests
-  rem-plugins/              rem's shell plugins (rem.*) and their tests
-hosts/                    per host, only what differs from os/default.nix and home/default.nix
-  nixos-vm/                 test VM (passwordless sudo, initial password, the VM's key)
-  desktop/                  PC: i5-13400F + RTX 4060
-    disko.nix                 partitioning (DESTRUCTIVE when installing)
-    hardware-configuration.nix
-    home.nix                  what its Home Manager adds to home/ (nixos-vm has one too)
-scripts/vm/               tools for the test VM (not used on the PC)
-```
+What each folder is for, and what goes in each: [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Day-to-day use
 
@@ -63,8 +28,8 @@ nix flake check           # run before committing
 > `git add` it before rebuilding (otherwise it fails with "path does not exist").
 
 - Files the desktop rewrites itself are only seeded: changes made in the desktop survive a
-  rebuild. Those listed in `home/rem-sync.nix` (the shell's layout and text size, the keyboard
-  layout, foot's config) are configured from the desktop and saved in the repo with `rem-sync`;
+  rebuild. Those rem-sync keeps (the shell's layout and text size, the keyboard layout, foot's
+  config) are configured from the desktop and saved in the repo with `rem-sync`;
   to go back to the saved copy use `rem-sync restore`, never delete `shell.json` while the shell
   runs (it writes Omarchy's defaults over the new seed). For the others (qtengine's config),
   delete the file to get the default back.

@@ -13,7 +13,8 @@
     ./lib.nix
     ./base.nix
     ./gaming.nix
-    ./rem-desktop.nix
+    ./rem-desktop
+    ./rem-sync.nix
   ];
 
   # Only light derivations are forced from home/ (no Qt, Hyprland or Quickshell evaluated).

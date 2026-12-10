@@ -1,5 +1,5 @@
 # rem's look: the current Omarchy theme (fixed to Navy, pkgs/omarchy-theme), qtengine's config, GTK's
-# settings and the cursor. Imported by home/rem-desktop.nix.
+# settings and the cursor.
 {
   config,
   lib,
