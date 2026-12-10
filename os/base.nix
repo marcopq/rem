@@ -70,6 +70,9 @@
     "net.core.default_qdisc" = "fq";
     "net.ipv4.tcp_congestion_control" = "bbr";
     "net.ipv4.tcp_mtu_probing" = 1;
+    # All Magic SysRq keys (CachyOS: usr/lib/sysctl.d/70-cachyos-settings.conf), so a hung
+    # desktop can still reboot cleanly with Alt+SysRq+R,E,I,S,U,B. NixOS allows only sync (16).
+    "kernel.sysrq" = 1;
   };
 
   # Kyber holds a 2ms read latency target, so reads keep flowing while builds or updates
@@ -77,6 +80,12 @@
   # SSDs and NVMe only: a spinning disk never meets that target and keeps mq-deadline.
   services.udev.extraRules = ''
     ACTION=="add|change", SUBSYSTEM=="block", ENV{DEVTYPE}=="disk", KERNEL=="nvme*|sd*|mmcblk*|vd*", ATTR{queue/rotational}=="0", ATTR{queue/scheduler}="kyber"
+  ''
+  # USB disks hold at most 16 MiB of unwritten data instead of the global 256 MiB, so a copy's
+  # progress is real and ejecting finishes at once (CachyOS:
+  # usr/lib/udev/rules.d/61-writeback-limits.rules).
+  + ''
+    ACTION=="add|change", SUBSYSTEM=="block", ENV{DEVTYPE}=="disk", ENV{ID_BUS}=="usb", ATTR{bdi/strict_limit}="1", ATTR{bdi/max_bytes}="16777216"
   '';
 
   # Journal capped at 100 MiB on disk and 32 MiB in RAM (Omarchy, newer than 4.6.0:
