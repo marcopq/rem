@@ -20,7 +20,7 @@
   ];
 
   options.rem.user = lib.mkOption {
-    type = lib.types.str;
+    type = lib.types.nonEmptyStr;
     description = "The user the desktop is for: the login screen offers them, and policies name them.";
   };
 

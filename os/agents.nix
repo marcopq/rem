@@ -2,7 +2,7 @@
 # by home/agents.nix), root-owned so agents cannot change them without the password.
 # Root goes through pkexec: Omarchy's polkit agent asks the user for the password and shows the
 # command and which agent asked, so the password never passes through the agent.
-# Agents run as marco with full access to the session (screenshots, D-Bus, GPU, journal).
+# Agents run as the user, with full access to the session (screenshots, D-Bus, GPU, journal).
 # The guardrails catch mistakes and keep root a human decision; they are not a sandbox.
 {
   config,

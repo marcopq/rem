@@ -167,7 +167,7 @@ BarWidget {
   // Hyprland reports windows opening, closing, moving between workspaces,
   // floating and focus; a column moved within its workspace (layoutmsg
   // swapcol) sends no event at all, so rem's Super+Shift+Left/Right binding
-  // calls `omarchy-shell -q rem.taskbar refresh` (home/hyprland/hyprland.lua).
+  // calls `omarchy-shell -q rem.taskbar refresh` (in the Hyprland config).
   // A window dragged with the mouse inside its workspace is reordered on the
   // next of these events. Whether a window is on screen is read from the same
   // positions, and from each monitor's active workspace, which follows at once.

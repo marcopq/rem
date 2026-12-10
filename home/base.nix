@@ -19,7 +19,7 @@
   xdg.mimeApps.enable = true;
   # Apps (Claude Code, System Settings, ...) rewrite this file when they register a handler;
   # without force the next activation fails because the backup from last time already exists.
-  # Handlers worth keeping are declared above or in the module that installs the app.
+  # Handlers worth keeping are declared in the module that installs the app (or user/).
   xdg.configFile."mimeapps.list".force = true;
 
   # Files from apps that are in the way on activation are renamed with this extension.
