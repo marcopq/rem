@@ -23,14 +23,22 @@
 
 let
   cfg = config.rem.sync;
-  # The files under a folder, by their path inside it.
+  # The files under a folder, by their path inside it. Each is copied to the store on its own, so
+  # its path changes only with its content, not with every commit of the repo holding it.
   filesIn =
     dir:
     lib.optionalAttrs (dir != null && builtins.pathExists dir) (
       lib.listToAttrs (
         map (
           path:
-          lib.nameValuePair (builtins.unsafeDiscardStringContext (lib.removePrefix "${toString dir}/" (toString path))) path
+          lib.nameValuePair
+            (builtins.unsafeDiscardStringContext (lib.removePrefix "${toString dir}/" (toString path)))
+            (
+              builtins.path {
+                inherit path;
+                name = builtins.unsafeDiscardStringContext (baseNameOf path);
+              }
+            )
         ) (lib.filesystem.listFilesRecursive dir)
       )
     );
