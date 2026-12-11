@@ -52,7 +52,7 @@ let
         current="$dest"
         [ -s "$dest" ] || current=/dev/null
         tmp=$(mktemp "$(dirname "$dest")/.$(basename "$dest").XXXXXX")
-        if ! ${jq} -n --slurpfile cur "$current" --slurpfile new ${source} \
+        if ! ${jq} -n --slurpfile cur "$current" --slurpfile new ${lib.escapeShellArg source} \
           '($cur[0] // {}) * $new[0] | if type == "object" then . else error("not an object") end' \
           >"$tmp"; then
           rm -f "$tmp"
