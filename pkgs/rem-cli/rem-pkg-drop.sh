@@ -9,6 +9,10 @@ repo="${NH_FLAKE:-$HOME/nixos-config}"
 export NH_FLAKE="$repo"
 
 [ $# -gt 0 ] || { echo "Usage: rem-pkg-drop <packages...>" >&2 && exit 2; }
+for name in "$@"; do
+  [[ $name =~ ^[A-Za-z0-9_][A-Za-z0-9_+-]*(\.[A-Za-z0-9_][A-Za-z0-9_+-]*)*$ ]] ||
+    { echo "rem-pkg-drop: '$name' is not a nixpkgs attribute name" >&2 && exit 2; }
+done
 
 # The lists that exist, each checked as rem-pkg-add does.
 rels=()
@@ -28,7 +32,7 @@ missing=()
 for name in "$@"; do
   hit=0
   for rel in "${rels[@]}"; do
-    if jq -e --arg n "$name" 'index($n) != null' <"$repo/$rel" >/dev/null; then hit=1; fi
+    if jq -e --arg n "$name" 'any(.[]; . == $n)' <"$repo/$rel" >/dev/null; then hit=1; fi
   done
   if [ "$hit" = 1 ]; then found+=("$name"); else missing+=("$name"); fi
 done
@@ -43,22 +47,31 @@ for rel in "${rels[@]}"; do
   mkdir -p "$saved/$(dirname "$rel")" && cp "$repo/$rel" "$saved/$rel"
 done
 applied=0
+tmp=""
 restore() {
-  for rel in "${rels[@]}"; do cp "$saved/$rel" "$repo/$rel"; done
-  echo "rem-pkg-drop: the lists were put back as they were" >&2
+  rm -f "$tmp"
+  if [ "$applied" = 0 ]; then
+    # --remove-destination: also when a list is read-only.
+    for rel in "${rels[@]}"; do cp --remove-destination "$saved/$rel" "$repo/$rel"; done
+    echo "rem-pkg-drop: the lists were put back as they were" >&2
+  fi
+  rm -rf "$saved"
 }
-trap 'if [ "$applied" = 0 ]; then restore; fi; rm -rf "$saved"' EXIT
+trap restore EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 trap 'exit 129' HUP
 
-# Each list written in one go (a temporary file in the same folder, then mv).
+# Each list that changes is written in one go (a temporary file in the same folder, then mv); the
+# others are left as they are.
 for rel in "${rels[@]}"; do
   list="$repo/$rel"
+  jq -e --args 'any(.[]; IN($ARGS.positional[]))' -- "${found[@]}" <"$list" >/dev/null || continue
   tmp=$(mktemp "$list.XXXXXX")
-  jq --args '. - $ARGS.positional' "${found[@]}" <"$list" >"$tmp"
+  jq --args '. - $ARGS.positional' -- "${found[@]}" <"$list" >"$tmp"
   chmod --reference="$list" "$tmp"
   mv -f "$tmp" "$list"
+  tmp=""
 done
 echo ">>> Removed from your lists: ${found[*]}"
 

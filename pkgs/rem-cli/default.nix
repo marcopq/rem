@@ -66,7 +66,7 @@ let
       name = "config-restore";
       deps = [
         coreutils
-        diffutils
+        jq
       ];
     }
     {

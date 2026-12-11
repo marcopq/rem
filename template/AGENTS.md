@@ -6,8 +6,9 @@ checkout, `~/rem`; read its `AGENTS.md` and `ARCHITECTURE.md` before touching it
 
 - `user/`: the user's settings on every machine (`os.nix` for the system, `home.nix` for Home
   Manager). `user/config/`: their own copies of the desktop's files, laid out like `~/.config`
-  (written by `rem-config-sync`). `hosts/<host>/`: what only that machine has; each directory is a
-  machine.
+  (written by `rem-config-sync`). `user/packages.json`: the packages installed from the desktop
+  without a password (`rem-pkg-add`, `rem-pkg-drop`). `hosts/<host>/`: what only that machine has
+  (its own `packages.json` too); each directory is a machine.
 - Write code comments, commit messages and docs in English.
 - Before committing or applying, run `rem-build`.
 - Apply with `rem-switch home` (Home Manager, no password) and `rem-switch` (the system, then

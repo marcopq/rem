@@ -10,14 +10,24 @@ list="$config_home/rem/config-files"
 [ $# = 0 ] || { echo "Usage: rem-config-restore" >&2 && exit 2; }
 [ -r "$list" ] || { echo "rem-config-restore: $list is missing; run 'rem-switch home'" >&2 && exit 1; }
 
+# The saved copies are normalized (rem-config-sync): JSON with sorted keys, so a desktop file the
+# shell rewrote in its own key order is not a change.
+normalize() {
+  case $1 in
+    *.json) jq -S -e 'if type == "object" then . else error("not a JSON object") end' "$1" ;;
+    *) cat "$1" ;;
+  esac
+}
+
 # Writes stdin to $1 through a temporary file in the same folder, so whoever watches $1 (the shell
-# reloads shell.json on every write) sees one complete change. Keeps $1's permissions; a new file
-# gets 644.
+# reloads shell.json on every write) sees one complete change. Keeps $1's permissions; a new file,
+# or one that was a link (into the store, read-only), gets 644.
 replace() {
   local tmp
   tmp=$(mktemp "$(dirname "$1")/.$(basename "$1").XXXXXX")
-  if [ -e "$1" ]; then chmod --reference="$1" "$tmp"; else chmod 644 "$tmp"; fi
-  cat >"$tmp" && mv -f "$tmp" "$1"
+  cat >"$tmp" || { rm -f "$tmp" && return 1; }
+  if [ -e "$1" ] && [ ! -L "$1" ]; then chmod --reference="$1" "$tmp"; else chmod 644 "$tmp"; fi
+  mv -f "$tmp" "$1"
 }
 
 status=0
@@ -36,7 +46,9 @@ while IFS=$'\t' read -r rel default; do
     echo "rem-config-restore: nothing saved for $live" >&2
     status=1 && continue
   fi
-  if [ -e "$live" ] && cmp -s "$saved" "$live"; then
+  # A missing or broken desktop file always differs.
+  if [ -e "$live" ] && current=$(normalize "$live" 2>/dev/null) &&
+    [ "$current" = "$(normalize "$saved" 2>/dev/null)" ]; then
     echo "$live: no changes since the last save"
     continue
   fi

@@ -25,7 +25,7 @@ fi
 jq -e 'type == "array" and all(type == "string")' "$list" >/dev/null 2>&1 ||
   { echo "rem-pkg-add: $list must be a JSON list of package names" >&2 && exit 1; }
 
-if jq -e --args '($ARGS.positional - .) | length == 0' "$@" <"$list" >/dev/null; then
+if jq -e --args '($ARGS.positional - .) | length == 0' -- "$@" <"$list" >/dev/null; then
   echo "Already in $rel: $*"
   exit 0
 fi
@@ -34,16 +34,26 @@ fi
 saved=$(mktemp)
 cp "$list" "$saved"
 applied=0
-trap 'if [ "$applied" = 0 ]; then cp "$saved" "$list" && echo "rem-pkg-add: $rel put back as it was" >&2; fi; rm -f "$saved"' EXIT
+tmp=""
+restore() {
+  rm -f "$tmp"
+  if [ "$applied" = 0 ]; then
+    # --remove-destination: also when the list is read-only.
+    cp --remove-destination "$saved" "$list" && echo "rem-pkg-add: $rel put back as it was" >&2
+  fi
+  rm -f "$saved"
+}
+trap restore EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 trap 'exit 129' HUP
 
 # Written in one go (a temporary file in the same folder, then mv).
 tmp=$(mktemp "$list.XXXXXX")
-jq --args '. + $ARGS.positional | unique' "$@" <"$list" >"$tmp"
+jq --args '. + $ARGS.positional | unique' -- "$@" <"$list" >"$tmp"
 chmod --reference="$list" "$tmp"
 mv -f "$tmp" "$list"
+tmp=""
 echo ">>> Added to $rel: $*"
 
 rem-switch home
