@@ -17,6 +17,7 @@
     ./gaming.nix
     ./rem-desktop
     ./rem-config.nix
+    ./packages.nix
     ./agents.nix
     ./agent-sandbox.nix
   ];

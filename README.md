@@ -24,6 +24,8 @@ rem-update                # update the user's repo to the published rem, show wh
                           # in the desktop files the user keeps copies of, build, commit flake.lock
 rem-config-sync           # save the desktop's changed files into user/config/ (then commit)
 rem-config-restore        # put the saved copies back on the desktop
+rem-pkg-add <packages>    # install packages from nixpkgs into user/packages.json (no password)
+rem-pkg-drop <packages>   # remove them again
 ```
 
 Apply only with `rem-switch`: a plain `nh os switch` builds the published rem and undoes

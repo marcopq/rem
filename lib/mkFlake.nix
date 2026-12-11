@@ -1,9 +1,11 @@
 # rem.lib.mkFlake: the outputs of a user's repo, built from its folders (rem's ARCHITECTURE.md).
 # Every directory in hosts/ is a machine, named after it: its system is rem's modules +
 # user/os.nix + hosts/<host>/, its Home Manager config (`<user>@<host>`) rem's home modules +
-# user/home.nix + hosts/<host>/home.nix, and user/config/ holds the user's own copies of the
-# desktop's files (rem-config-sync). Adding a machine is adding its folder (and `git add`-ing it: a flake
-# only sees tracked files); the user's flake.nix never changes.
+# user/home.nix + hosts/<host>/home.nix. user/config/ holds the user's own copies of the desktop's
+# files (rem-config-sync), user/packages.json the packages they install from the desktop
+# (rem-pkg-add; hosts/<host>/packages.json for one machine only). Adding a machine is adding its
+# folder (and `git add`-ing it: a flake only sees tracked files); the user's flake.nix never
+# changes.
 remInputs:
 {
   # The user's flake inputs; `inputs.self` is their repo. Their hosts and user/ modules get them
@@ -57,7 +59,17 @@ let
         (root + "/user/home.nix")
         (root + "/hosts/${hostName}/home.nix")
       ]
-      ++ lib.optional (builtins.pathExists userConfig) { rem.config.userConfig = userConfig; };
+      ++ lib.optional (builtins.pathExists userConfig) { rem.config.userConfig = userConfig; }
+      ++ [
+        # The packages the user installs from the desktop (rem-pkg-add), for every machine and for
+        # this one.
+        {
+          rem.packages.lists = lib.filter builtins.pathExists [
+            (root + "/user/packages.json")
+            (root + "/hosts/${hostName}/packages.json")
+          ];
+        }
+      ];
     };
 
   nixosConfigurations = lib.genAttrs hosts mkHost;

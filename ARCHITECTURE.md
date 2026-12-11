@@ -30,6 +30,8 @@ A user's repo (see `template/`):
   keyboard, browser): `user/os.nix` and `user/home.nix`.
 - `user/config/`: the user's own copies of the files the desktop rewrites itself, laid out like
   `~/.config`; they win over rem's `home/config/`.
+- `user/packages.json`: the packages the user installs from the desktop without a password
+  (`rem-pkg-add`), a JSON list of nixpkgs names; `hosts/<host>/packages.json` for one machine only.
 - `hosts/<host>/`: what only one machine has (hardware, disks, keys, the modules only it uses).
   Each directory is a machine named after it, found by `mkFlake`.
 

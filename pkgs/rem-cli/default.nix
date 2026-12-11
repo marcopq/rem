@@ -70,6 +70,26 @@ let
       ];
     }
     {
+      name = "pkg-add";
+      deps = [
+        coreutils
+        git
+        jq
+        # It applies with rem-switch home.
+        programs.switch
+      ];
+    }
+    {
+      name = "pkg-drop";
+      deps = [
+        coreutils
+        git
+        jq
+        programs.switch
+      ];
+      vars = { inherit hostName; };
+    }
+    {
       name = "try";
       deps = [ ];
     }
