@@ -25,11 +25,12 @@
 let
   # name: the command is rem-<name>. deps: packages put on its PATH (`nix` is the system's).
   # vars: Nix values the script needs, set as shell variables before its text. repos: starts with
-  # ./lib/repos.sh (in the user's repo, with the rem checkout when it has unpublished changes).
+  # ./lib/repos.sh (in the user's repo; with $REM_REPO's rem checkout when it is set).
   commands = [
     {
       name = "build";
       deps = [
+        coreutils
         nh
         git
         jq
@@ -47,9 +48,23 @@ let
     {
       name = "switch";
       deps = [
+        coreutils
         nh
         git
         jq
+      ];
+      vars = { inherit hostName user; };
+      repos = true;
+    }
+    {
+      name = "switch-home";
+      deps = [
+        coreutils
+        nh
+        git
+        jq
+        # When the system is older than the repo's, it applies it first with rem-switch.
+        programs.switch
       ];
       vars = { inherit hostName user; };
       repos = true;
@@ -75,8 +90,8 @@ let
         coreutils
         git
         jq
-        # It applies with rem-switch home.
-        programs.switch
+        # It applies with rem-switch-home.
+        programs.switch-home
       ];
     }
     {
@@ -85,7 +100,7 @@ let
         coreutils
         git
         jq
-        programs.switch
+        programs.switch-home
       ];
       vars = { inherit hostName; };
     }

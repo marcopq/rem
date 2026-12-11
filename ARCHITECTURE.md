@@ -11,7 +11,7 @@ rem:
 - `flake.nix`: rem's inputs and outputs: `nixosModules.default` (`os/`),
   `homeModules.default` (`home/`), `lib.mkFlake` (`lib/`), the template, and the checks.
 - `os/`: the distro's system (NixOS) modules. `os/default.nix` imports all of them.
-- `home/`: the distro's Home Manager modules, run standalone (`rem-switch home`, no password).
+- `home/`: the distro's Home Manager modules, run standalone (`rem-switch-home`, no password).
   `home/default.nix` imports all of them.
 - `rem-desktop/`, in both `os/` and `home/`: the desktop, split into the same pieces on both
   sides (Hyprland, Omarchy's shell, the theme).

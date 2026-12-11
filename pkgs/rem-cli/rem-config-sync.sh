@@ -12,7 +12,7 @@ repo="${NH_FLAKE:-$HOME/nixos-config}"
 config_home="${XDG_CONFIG_HOME:-$HOME/.config}"
 list="$config_home/rem/config-files"
 [ $# = 0 ] || { echo "Usage: rem-config-sync" >&2 && exit 2; }
-[ -r "$list" ] || { echo "rem-config-sync: $list is missing; run 'rem-switch home'" >&2 && exit 1; }
+[ -r "$list" ] || { echo "rem-config-sync: $list is missing; run 'rem-switch-home'" >&2 && exit 1; }
 
 # The saved copies are normalized, so a diff shows only real changes: JSON with sorted keys (the
 # shell and Omarchy's commands write the keys in different orders). A JSON file must hold an

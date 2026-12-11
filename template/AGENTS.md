@@ -11,9 +11,10 @@ checkout, `~/rem`; read its `AGENTS.md` and `ARCHITECTURE.md` before touching it
   (its own `packages.json` too); each directory is a machine.
 - Write code comments, commit messages and docs in English.
 - Before committing or applying, run `rem-build`.
-- Apply with `rem-switch home` (Home Manager, no password) and `rem-switch` (the system, then
-  Home Manager). Run these yourself; never ask the user to run them. Not a plain `nh … switch`:
-  it skips unpublished changes in `~/rem`.
+- Apply with `rem-switch-home` (Home Manager, no password) and `rem-switch` (the system, then
+  Home Manager). Run these yourself; never ask the user to run them. They build the rem this
+  repo's `flake.lock` pins; with rem changes not published yet, name the checkout:
+  `REM_REPO=~/rem rem-switch`.
 - A change that needs rem too is two commits, rem first (commit and push it), then `rem-update`
   here: this repo never points at an unpublished rem.
 - Root needs the user's password: `rem-switch` and `pkexec …` show Omarchy's password prompt.

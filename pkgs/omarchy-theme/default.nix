@@ -1,6 +1,6 @@
 # Static Omarchy session theme (Navy), rendered at build time with upstream's template engine.
 # Kept separate from pkgs/omarchy so the home theme module never evaluates Qt, Hyprland or
-# Quickshell, and theme/wallpaper edits apply via `rem-switch home` without a password.
+# Quickshell, and theme/wallpaper edits apply via `rem-switch-home` without a password.
 {
   lib,
   stdenvNoCC,

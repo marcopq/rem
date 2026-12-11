@@ -171,6 +171,9 @@ if [ -n "$hypr_pid" ]; then
   )
 fi
 path=$(list .path | home_paths | paste -sd:)
+# rem-build and rem-switch build with the agent's own rem clone, published or not (lib/repos.sh).
+rem_env=()
+if [ -e "$SBX_HOME/rem/.git" ]; then rem_env=(--setenv REM_REPO "$U/rem"); fi
 args+=(
   --setenv PATH "${path:+$path:}$hm_path/bin:/run/current-system/sw/bin"
   --setenv AGENT_SANDBOX_CONFIG "$config"
@@ -179,6 +182,7 @@ args+=(
   --setenv NIXOS_XDG_OPEN_USE_PORTAL 1
   --setenv NIX_PATH "${NIX_PATH:-nixpkgs=flake:nixpkgs}"
   --setenv NH_FLAKE "$U/nixos-config"
+  "${rem_env[@]}"
   --setenv T3CODE_ENVIRONMENT_LABEL "$(jq -r .label "$config")"
   --setenv TERM "${TERM:-xterm-256color}"
   --chdir "$U"

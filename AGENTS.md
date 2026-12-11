@@ -4,16 +4,18 @@ This repo is rem, the distro. The user's own settings and machines live in their
 (`~/nixos-config`), which takes rem as a flake input; it has its own `AGENTS.md`.
 
 - Write code comments, commit messages and docs in English.
-- Before committing or applying, run `rem-build`: it formats and checks rem (`nix fmt`,
-  `nix flake check`, which also evaluates the template's host) and builds the user's repo with this
-  checkout (`nh os build`, `nh home build`).
+- Before committing or applying, run `REM_REPO=~/rem rem-build`: it formats and checks rem
+  (`nix fmt`, `nix flake check`, which also evaluates the template's host) and builds the
+  user's repo with this checkout (`nh os build`, `nh home build`).
 - Before adding or moving a module, read `ARCHITECTURE.md`: what each folder is for and what goes
   in `os/`, `home/`, and in a user's `user/` and `hosts/`.
 - Packages and the user's commands (`rem-*`) are built in `pkgs/`; follow `pkgs/AGENTS.md`.
-- Apply only with `rem-switch home` (Home Manager, no password) and `rem-switch` (the system,
-  then Home Manager). They build with this checkout when it has unpublished changes; a plain
-  `nh os switch` builds the published rem and undoes them. Run these yourself; never ask the user
-  to run them.
+- Work on a branch in this checkout, started from the published rem (`git pull` first). The
+  `rem-*` commands build the rem the user's `flake.lock` pins; build and apply this checkout by
+  naming it: `REM_REPO=~/rem rem-build`, `REM_REPO=~/rem rem-switch-home` (Home Manager, no
+  password) and `REM_REPO=~/rem rem-switch` (the system, then Home Manager). It must contain the
+  published rem: rebase the branch when rem's CI published a newer lock. Run these yourself;
+  never ask the user to run them.
 - Publishing is commit and push rem, then `rem-update` in the user's repo (it commits the new
   `flake.lock`). A change that also needs the user's repo is two commits, rem first: the user's
   repo never points at an unpublished rem.

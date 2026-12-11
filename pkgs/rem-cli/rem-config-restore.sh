@@ -8,7 +8,7 @@ repo="${NH_FLAKE:-$HOME/nixos-config}"
 config_home="${XDG_CONFIG_HOME:-$HOME/.config}"
 list="$config_home/rem/config-files"
 [ $# = 0 ] || { echo "Usage: rem-config-restore" >&2 && exit 2; }
-[ -r "$list" ] || { echo "rem-config-restore: $list is missing; run 'rem-switch home'" >&2 && exit 1; }
+[ -r "$list" ] || { echo "rem-config-restore: $list is missing; run 'rem-switch-home'" >&2 && exit 1; }
 
 # The saved copies are normalized (rem-config-sync): JSON with sorted keys, so a desktop file the
 # shell rewrote in its own key order is not a change.

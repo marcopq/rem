@@ -10,8 +10,8 @@ Rules for this folder, which holds every package the flake builds itself.
   lines, `# rem-<name>: <what it does, one line>.` and `# Usage: rem-<name> <args>`. Each one is
   registered with one entry (name + dependencies) in `pkgs/rem-cli/default.nix`; values that come
   from Nix (like the host name) are passed there as `vars`, not written into the script. Commands
-  that build the user's repo start with `lib/repos.sh` (`repos = true`), which adds the unpublished
-  rem checkout. As in Omarchy, every command is its own script: one command calls another by its
+  that build the user's repo start with `lib/repos.sh` (`repos = true`): the user's repo, built
+  with the rem its `flake.lock` pins or the checkout `$REM_REPO` names. As in Omarchy, every command is its own script: one command calls another by its
   `rem-*` name to reuse it, and a few lines two scripts need are copied, not shared. Every `rem-*`
   is a command the user runs; no helpers under that name. Menus, keybindings and agents call
   commands by their `rem-*` name. Exception: `rem-apply` and its helpers belong to the agent

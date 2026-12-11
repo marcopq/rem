@@ -1,7 +1,7 @@
 # rem-pkg-drop: remove packages installed with rem-pkg-add, without a password.
 # Usage: rem-pkg-drop <packages...>
 # Removes the names from the user's lists in their repo, user/packages.json (every machine) and
-# hosts/<this host>/packages.json, and applies the home config (rem-switch home). A name in neither
+# hosts/<this host>/packages.json, and applies the home config (rem-switch-home). A name in neither
 # list is reported (rem or the user's home.nix may install it); if none was there, it fails. If the
 # switch fails or is interrupted, the lists are put back as they were. Nothing is committed. The
 # repo is $NH_FLAKE, default ~/nixos-config. Set by default.nix: $hostName.
@@ -75,6 +75,6 @@ for rel in "${rels[@]}"; do
 done
 echo ">>> Removed from your lists: ${found[*]}"
 
-rem-switch home
+rem-switch-home
 applied=1
 echo ">>> Uninstalled: ${found[*]} (commit the lists when you want)"

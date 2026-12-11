@@ -12,14 +12,15 @@ that takes rem as a flake input; [template/](template) is where one starts. What
 
 ## Day-to-day use
 
-The commands work on the user's repo (`~/nixos-config`). When `~/rem` holds rem changes not
-published yet (commits not in the user's `flake.lock`, or uncommitted changes), they build and
-apply with that checkout and say so.
+The commands work on the user's repo (`~/nixos-config`) and build the rem its `flake.lock` pins,
+the published one. To build with a rem checkout instead (changes not published yet), name it:
+`REM_REPO=~/rem rem-build`, `REM_REPO=~/rem rem-switch`; it must contain the published rem.
 
 ```sh
-rem-build                 # format, check and build (rem too, when it has unpublished changes)
+rem-build                 # format, check and build (rem too, with REM_REPO)
 rem-switch                # apply: the system (asks for the password), then the home config
-rem-switch home           # apply only the home config (no password)
+rem-switch-home           # apply only the home config (no password; applies the system first
+                          # when the running one is older than the repo's)
 rem-update                # update the user's repo to the published rem, show what rem changed
                           # in the desktop files the user keeps copies of, build, commit flake.lock
 rem-config-sync           # save the desktop's changed files into user/config/ (then commit)
@@ -90,7 +91,7 @@ From the NixOS minimal ISO, with the user's repo (made from [template/](template
    `--max-jobs 1 --cores 4`.
 6. Copy the repo to the user's home (`/mnt/home/<user>/nixos-config`, owned by them) and the
    Wi-Fi connection (`/etc/NetworkManager/system-connections/`, mode 600), then reboot.
-7. Log in and apply the home config once: `rem-switch home`.
+7. Log in and apply the home config once: `rem-switch-home`.
 8. Log in to GitHub in a terminal inside the desktop session, not over SSH (only there can `gh`
    store the token in the keyring): `gh auth login`.
 
