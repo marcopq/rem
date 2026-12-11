@@ -176,7 +176,7 @@ fi
 
 # Data-only commands: when the command parses and only runs echo/printf/cat/grep/rg/cd, with no
 # expansion that can run code, the literal arguments and heredoc bodies are data, so they are
-# blanked before matching (a note that mentions a protected disk is not a command). Command names
+# blanked before matching (a note that mentions a disk tool is not a command). Command names
 # and redirection targets are never blanked. In every other case (parse error, any other command
 # or construct, offsets that do not check out) the rules see the full text.
 # shfmt offsets are bytes and jq indexes code points, so the filter maps one to the other and
@@ -259,8 +259,6 @@ has '(^|[^[:alnum:]_.-])(mkfs(\.[[:alnum:]]+)?|wipefs|sgdisk|sfdisk|gdisk|fdisk|
 has "(^|[[:space:];&|])dd[[:space:]].*of=[\"']?$devs" && block "dd to a device"
 has ">[[:space:]]*[\"']?$devs" && block "write to a device"
 has "(^|[[:space:];&|(])tee[[:space:]]([^;&|]*[[:space:]])?[\"']?$devs" && block "write to a device"
-# Disks this host must never touch: old Bazzite, Extra, Almacen (by-id and fs UUIDs).
-has 'SKC3000S1024G|CT2000P3SSD8|WD10EZEX|2355ce43-568a|e1fb76ac-1a48' && block "protected disk"
 has '(^|[[:space:];&|])rm[[:space:]]+(-[[:alnum:]-]*[[:space:]]+)*(/|~|\$HOME|/home(/[^[:space:]/]+)?|/mnt(/[^[:space:]/]+)?|/nix|/etc|/boot)/?\*?([[:space:]]|$)' &&
   block "rm on a top-level path"
 has 'btrfs[[:space:]]+(subvolume|subvol|sub)[[:space:]]+(delete|del)|btrfs[[:space:]]+(rescue|device[[:space:]]+(add|remove|delete))|btrfs[[:space:]]+check[[:space:]].*--repair' &&

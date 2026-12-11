@@ -1,15 +1,19 @@
-# The files the desktop rewrites itself (Omarchy's shell and commands) that rem keeps in this repo.
-# They are configured from the desktop; the repo holds the copy the user last saved with
-# `rem-sync save` (pkgs/rem-cli/rem-sync.sh). Each one is seeded from that copy when missing, so
-# a new install starts as saved; after that the desktop's file is the user's and is never
-# overwritten by a switch. `rem-sync` shows what changed since the last save and `rem-sync
-# restore` puts the saved copy back. Never delete shell.json while the shell runs to get it
-# seeded again: the shell falls back to Omarchy's defaults and, as soon as a widget saves a
-# setting, writes them over the new seed (seen 2026-12-08).
+# The files the desktop rewrites itself (Omarchy's shell and commands) that rem ships a default for
+# and the user may keep their own copy of. rem's defaults are in ./config and the user's copies in
+# their repo's user/config (rem.sync.userConfig), both laid out like ~/.config, as Omarchy's own
+# config/ is. Every file found there is handled; no list to keep.
 #
-# A file copied from Omarchy names its original (`upstream`): when an update changes it,
-# rem-update runs `rem-sync upstream`, which merges Omarchy's change into the saved copy (or, for
-# JSON, only shows it).
+# Each file is seeded from the user's copy, else rem's default, when missing, so a new install
+# starts as saved; after that the desktop's file is the user's and is never overwritten by a
+# switch. rem-sync-diff shows what changed on the desktop since the last save, rem-sync-save copies
+# it into user/config and rem-sync-restore puts the saved copy back (pkgs/rem-cli/rem-sync.sh).
+# Never delete shell.json while the shell runs to get it seeded again: the shell falls back to
+# Omarchy's defaults and, as soon as a widget saves a setting, writes them over the new seed (seen
+# 2026-12-08).
+#
+# Omarchy's changes to a file that started as its own (the same path under Omarchy's config/) reach
+# rem's default through rem's scripts/bump-upstream.sh; rem-update shows the user what rem's
+# defaults changed for the files they keep own copies of.
 {
   config,
   lib,
@@ -18,51 +22,63 @@
 }:
 
 let
-  # The file under ~ = its saved copy (`saved`, relative to the repo's root); for a file whose
-  # reader does not watch it, the command `rem-sync restore` runs after putting it back (`reload`);
-  # for one that started as Omarchy's, its path in Omarchy's source (`upstream`).
-  files = {
-    # Omarchy's shell: the bar, the dock, idle and the disabled plugins (see rem-shell.nix).
-    ".config/omarchy/shell.json" = {
-      saved = "home/rem-desktop/rem-shell/shell.json";
-      upstream = "config/omarchy/shell.json";
-    };
-    # The shell's text size over the theme's (see rem-shell.nix).
-    ".config/omarchy/shell.toml".saved = "home/rem-desktop/rem-shell/shell.toml";
-    # The keyboard layout Omarchy's Hyprland config reads (default/hypr/keyboard.lua). Omarchy's
-    # keyboard settings rewrite it and reload Hyprland, which reads it only then.
-    ".config/omarchy/keyboard-layouts" = {
-      saved = "home/rem-desktop/hyprland/keyboard-layouts";
-      reload = "/run/current-system/sw/bin/hyprctl reload";
-    };
-    # foot's settings, which include the current theme's colours. Omarchy's font and text-size
-    # commands edit it in place (omarchy-font-set, omarchy-display-text-size).
-    ".config/foot/foot.ini" = {
-      saved = "home/rem-desktop/foot.ini";
-      upstream = "config/foot/foot.ini";
-    };
-  };
-in
-{
-  config = lib.mkIf config.rem.desktop.enable {
-    home.activation.remSyncSeed = lib.hm.dag.entryAfter [ "linkGeneration" ] (
-      lib.concatStrings (
-        lib.mapAttrsToList (
-          target: file:
-          remLib.seedFile {
-            target = "${config.home.homeDirectory}/${target}";
-            source = ../. + "/${file.saved}";
-          }
-        ) files
+  cfg = config.rem.sync;
+  # The files under a folder, by their path inside it.
+  filesIn =
+    dir:
+    lib.optionalAttrs (dir != null && builtins.pathExists dir) (
+      lib.listToAttrs (
+        map (
+          path:
+          lib.nameValuePair (builtins.unsafeDiscardStringContext (lib.removePrefix "${toString dir}/" (toString path))) path
+        ) (lib.filesystem.listFilesRecursive dir)
       )
     );
-
-    # The list rem-sync reads: one "<file under ~>\t<saved>\t<reload>\t<upstream>" line each, "-"
-    # for a field left out (bash's `read` would merge two tabs in a row).
-    xdg.configFile."rem/sync-files".text = lib.concatLines (
-      lib.mapAttrsToList (
-        target: file: "${target}\t${file.saved}\t${file.reload or "-"}\t${file.upstream or "-"}"
-      ) files
-    );
+  defaults = filesIn ./config;
+in
+{
+  options.rem.sync = {
+    userConfig = lib.mkOption {
+      type = lib.types.nullOr lib.types.path;
+      default = null;
+      description = ''
+        The user's own copies of the desktop's files: their repo's user/config, laid out like
+        ~/.config. rem.lib.mkFlake sets it when the folder exists.
+      '';
+    };
+    files = lib.mkOption {
+      type = lib.types.attrsOf lib.types.path;
+      readOnly = true;
+      description = ''
+        Each file rem-sync handles, by its path under ~/.config: the copy it is seeded from (the
+        user's, else rem's default).
+      '';
+    };
   };
+
+  config = lib.mkMerge [
+    { rem.sync.files = defaults // filesIn cfg.userConfig; }
+
+    (lib.mkIf config.rem.desktop.enable {
+      home.activation.remSyncSeed = lib.hm.dag.entryAfter [ "linkGeneration" ] (
+        lib.concatStrings (
+          lib.mapAttrsToList (
+            rel: source:
+            remLib.seedFile {
+              target = "${config.xdg.configHome}/${rel}";
+              inherit source;
+            }
+          ) cfg.files
+        )
+      );
+
+      # The list rem-sync reads: one "<path under ~/.config>\t<rem's default>" line each, "-" when
+      # rem ships none. The user's copy is always user/config/<path> in their repo.
+      xdg.configFile."rem/sync-files".text = lib.concatLines (
+        lib.mapAttrsToList (
+          rel: _: "${rel}\t${if defaults ? ${rel} then "${defaults.${rel}}" else "-"}"
+        ) cfg.files
+      );
+    })
+  ];
 }

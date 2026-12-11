@@ -3,13 +3,14 @@
 #
 # The layout, ~/.config/omarchy/shell.json, is the shell's own file (the bar, Setup,
 # `omarchy plugin` and `omarchy dock` rewrite it): it is configured from the desktop and saved in
-# ./rem-shell/shell.json with `rem-sync save` (rem-sync's module seeds it from there). Its format
-# is docs/omarchy-shell.md in Omarchy. The saved copy holds, among the rest:
+# the user's user/config/omarchy/shell.json with `rem-sync-save`; rem's default is
+# ../config/omarchy/shell.json (../rem-sync.nix seeds it). Its format is docs/omarchy-shell.md in
+# Omarchy. rem's default holds, among the rest:
 # - which plugins are on: a rem.* plugin linked here runs only once shell.json lists it (in
 #   bar.layout, like rem.taskbar, or in plugins; enable a new one with `omarchy plugin enable
-#   <id>`, then `rem-sync save`), and the built-ins in disabledPlugins are off
+#   <id>`, then `rem-sync-save`), and the built-ins in disabledPlugins are off
 #   (shell/services/PluginRegistry.qml isEnabled). Off here: omarchy.agents, local-models and
-#   dev-gallery (coding agents use T3 Code), fingerprint, remote-session and battery (a desktop).
+#   dev-gallery (coding agents use T3 Code), fingerprint and remote-session.
 # - idle: screensaver and lock 0 disable each one (shell/plugins/services/idle/Service.qml):
 #   Omarchy's screensaver is not packaged and the screen never locks on idle. The screen still
 #   turns off when idle: services.hypridle in ./hyprland.nix.
@@ -18,7 +19,7 @@
 #   enabled: it holds the app grid that Menu > Apps and Super+Alt+Space open (`omarchy.dock apps`).
 #
 # The text size, ~/.config/omarchy/shell.toml (the user's override over the theme's, watched
-# live), is kept the same way in ./rem-shell/shell.toml. `omarchy display text size` rewrites only
+# live), is kept the same way (../config/omarchy/shell.toml). `omarchy display text size` rewrites only
 # its `[font] base-size`, keeping the rest. `body = 14` is the shell's normal text, also the bar's
 # clock, workspace numbers and rem.taskbar's app name (upstream 12, from base-size).
 #
@@ -37,10 +38,10 @@ let
   # `ownPkgs.rem-plugins.plugin inputs.<name>` (a flake input with `flake = false`).
   plugins = lib.attrValues ownPkgs.rem-plugins.plugins;
 
-  # The plugins the saved shell.json turns on, where the shell looks (PluginRegistry.qml
-  # findEntryLocation): the selected bar, any bar section and `plugins`. An entry is an id or an
-  # object with one.
-  saved = lib.importJSON ./rem-shell/shell.json;
+  # The plugins the saved shell.json (the user's copy, else rem's) turns on, where the shell looks
+  # (PluginRegistry.qml findEntryLocation): the selected bar, any bar section and `plugins`. An
+  # entry is an id or an object with one.
+  saved = lib.importJSON config.rem.sync.files."omarchy/shell.json";
   entryId = entry: if builtins.isString entry then entry else entry.id or "";
   listedPlugins =
     lib.optional (saved.bar ? id) saved.bar.id
@@ -60,7 +61,7 @@ in
     warnings = map (
       drv:
       "rem-shell: ${drv.id} is installed but the saved shell.json does not turn it on: "
-      + "enable it (`omarchy plugin enable ${drv.id}`), then `rem-sync save`."
+      + "enable it (`omarchy plugin enable ${drv.id}`), then `rem-sync-save`."
     ) (lib.filter (drv: !lib.elem drv.id listedPlugins) plugins);
 
     # Omarchy's menu extension (loaded live over pkgs/omarchy's empty base menu).

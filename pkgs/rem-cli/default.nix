@@ -13,34 +13,69 @@
   git,
   jq,
   nh,
-  # This host's name (homeConfigurations."marco@<hostName>").
+  # This host's name and its user (homeConfigurations."<user>@<hostName>").
   hostName,
-  # Where home/agent-sandbox.nix mounts the user's repo inside the sandbox (it reads it from
-  # here, passthru.hostRepoInside).
+  user,
+  # Where home/agent-sandbox.nix mounts the user's repo and the rem checkout inside the sandbox
+  # (it reads them from here, passthru).
   hostRepoInside ? "/run/host/nixos-config",
+  hostRemInside ? "/run/host/rem",
 }:
 
 let
   # name: the command is rem-<name>. deps: packages put on its PATH (`nix` is the system's).
   # vars: Nix values the script needs, set as shell variables before its text.
+  # name: the command is rem-<name>. deps: packages put on its PATH (`nix` is the system's).
+  # vars: Nix values the script needs, set as shell variables before its text. script: the
+  # ./rem-<script>.sh it runs, when several commands share one (default: its name). repos: starts
+  # with ./lib/repos.sh (in the user's repo, with the rem checkout when it has unpublished changes).
   commands = [
     {
       name = "build";
       deps = [
         nh
         git
+        jq
       ];
-      vars = { inherit hostName hostRepoInside; };
+      vars = {
+        inherit
+          hostName
+          user
+          hostRepoInside
+          hostRemInside
+          ;
+      };
+      repos = true;
     }
     {
-      name = "sync";
+      name = "switch";
       deps = [
-        coreutils
-        diffutils
+        nh
         git
         jq
       ];
+      vars = { inherit hostName user; };
+      repos = true;
     }
+  ]
+  ++
+    map
+      (action: {
+        name = "sync-${action}";
+        script = "sync";
+        deps = [
+          coreutils
+          diffutils
+          jq
+        ];
+        vars = { inherit action; };
+      })
+      [
+        "diff"
+        "save"
+        "restore"
+      ]
+  ++ [
     {
       name = "try";
       deps = [ ];
@@ -49,7 +84,10 @@ let
       name = "update";
       deps = [
         coreutils
+        diffutils
         findutils
+        git
+        jq
       ];
     }
   ];
@@ -59,13 +97,19 @@ let
       name,
       deps,
       vars ? { },
+      script ? name,
+      repos ? false,
     }:
     writeShellApplication {
       name = "rem-${name}";
       runtimeInputs = deps;
       text =
-        lib.concatLines (lib.mapAttrsToList (n: v: "${n}=${lib.escapeShellArg v}") vars)
-        + builtins.readFile ./rem-${name}.sh;
+        # Always quoted: shellcheck reads `action=diff` as a command's output assigned (SC2209).
+        lib.concatLines (
+          lib.mapAttrsToList (n: v: "${n}='${lib.replaceStrings [ "'" ] [ "'\\''" ] v}'") vars
+        )
+        + lib.optionalString repos (builtins.readFile ./lib/repos.sh)
+        + builtins.readFile ./rem-${script}.sh;
     };
   # rem-<name> by name.
   programs = lib.listToAttrs (map (c: lib.nameValuePair c.name (mkCommand c)) commands);
@@ -74,9 +118,13 @@ symlinkJoin {
   name = "rem-cli";
   paths = lib.attrValues programs;
   passthru = {
-    inherit hostRepoInside;
+    inherit hostRepoInside hostRemInside;
     tests = callPackage ./tests {
-      programs = [ programs.sync ];
+      programs = [
+        programs.sync-diff
+        programs.sync-save
+        programs.sync-restore
+      ];
     };
   };
   meta.description = "The user's own commands (rem-*)";

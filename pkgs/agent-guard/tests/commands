@@ -3,13 +3,13 @@
 # lines). Each case is a failure that really happened: add one with the fix of each new one (a
 # harmless command blocked, or a dangerous one let through).
 
-# Commands that only print, search or write text were blocked when the text mentioned a protected
-# disk or a dangerous command (fixed in 7d36d14).
-allow 'echo "el disco WD10EZEX está protegido"'
-allow 'grep -rn SKC3000S1024G notas.md'
+# Commands that only print, search or write text were blocked when the text mentioned a disk tool
+# or a dangerous command (fixed in 7d36d14).
+allow 'echo "nunca ejecutes wipefs en el host"'
+allow 'grep -rn wipefs notas.md'
 allow $'cat <<\'EOF\' >nota.md\nNo ejecutes rm -rf / en el host.\nEOF'
 # …while the same text in a real command still is.
-block 'protected disk' 'mount /dev/disk/by-id/ata-WDC_WD10EZEX-00BN5A0_WD-WCC3F0000000 /mnt'
+block 'disk tool' 'wipefs -a /dev/disk/by-id/ata-EXAMPLE'
 block 'write to a device' 'echo hola > /dev/sda'
 
 # The keyring's command-line tools were blocked, but any D-Bus client reached it, and gh could

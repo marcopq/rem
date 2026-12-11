@@ -55,8 +55,7 @@
     "omarchy.local-models",
     "omarchy.dev-gallery",
     "omarchy.fingerprint",
-    "omarchy.remote-session",
-    "omarchy.battery"
+    "omarchy.remote-session"
   ],
   "dock": {
     "background": "auto",

@@ -1,46 +1,47 @@
-# rem-update: update the flake inputs, report Omarchy patches nixarchy added or removed, take
-# Omarchy's changes into the saved copies of the desktop files (rem-sync upstream), and build.
+# rem-update: update the user's repo to the latest published rem (and its other inputs), show what
+# rem changed in the defaults of the desktop files the user keeps own copies of, build, and commit
+# flake.lock.
 # Usage: rem-update
-# Applies nothing to the system or the desktop: once it succeeds, `nh os switch` and then
-# `nh home switch` apply the update, and `rem-sync restore` the merged desktop files. Commit those
-# files with flake.lock, so reverting the update reverts them too.
+# Never changes the user's copies (user/config/). Applies nothing: once it succeeds, `rem-switch`
+# applies the update. The repo is $NH_FLAKE, default ~/nixos-config.
 cd "${NH_FLAKE:-$HOME/nixos-config}"
+if ! git diff --quiet HEAD -- flake.lock; then
+  echo "rem-update: flake.lock has uncommitted changes; commit or drop them first." >&2
+  exit 1
+fi
 
-nixarchy_path() {
-  nix eval --raw --impure --expr "(builtins.getFlake \"git+file://$PWD\").inputs.nixarchy.outPath"
-}
-# The Omarchy release a nixarchy pins in its flake.lock, as pkgs/default.nix takes it.
-omarchy_path() {
-  nix eval --raw --impure --expr "
-    let lock = builtins.fromJSON (builtins.readFile \"$1/flake.lock\");
-    in (builtins.fetchTree lock.nodes.\${lock.nodes.root.inputs.omarchy}.locked).outPath"
-}
-# nixarchy's patches for Omarchy and Quickshell (pkgs/omarchy uses some of them).
-patches() {
-  (cd "$1/pkgs" && find omarchy quickshell -maxdepth 1 -name '*.patch' | sort)
+rem_path() {
+  nix eval --raw --impure --expr "(builtins.getFlake \"git+file://$PWD\").inputs.rem.outPath"
 }
 
-old=$(nixarchy_path)
+old=$(rem_path)
 echo ">>> nix flake update" && nix flake update
-new=$(nixarchy_path)
+new=$(rem_path)
 
-if [ "$old" != "$new" ]; then
-  added=$(comm -13 <(patches "$old") <(patches "$new"))
-  removed=$(comm -23 <(patches "$old") <(patches "$new"))
-  if [ -n "$added" ]; then
-    echo ">>> nixarchy added these patches (review them; add useful ones to pkgs/omarchy):"
-    echo "$added"
-  fi
-  if [ -n "$removed" ]; then
-    echo ">>> nixarchy removed these patches (if pkgs/omarchy uses one, drop its line):"
-    echo "$removed"
-  fi
-  old_omarchy=$(omarchy_path "$old")
-  new_omarchy=$(omarchy_path "$new")
-  if [ "$old_omarchy" != "$new_omarchy" ]; then
-    rem-sync upstream "$old_omarchy" "$new_omarchy" ||
-      echo ">>> rem-sync upstream needs attention (see above)"
+if [ "$old" != "$new" ] && [ -d user/config ]; then
+  changed=0
+  while IFS= read -r -d '' copy; do
+    rel=${copy#user/config/}
+    a=$old/home/config/$rel
+    b=$new/home/config/$rel
+    [ -e "$a" ] || [ -e "$b" ] || continue
+    [ -e "$a" ] || a=/dev/null
+    [ -e "$b" ] || b=/dev/null
+    cmp -s "$a" "$b" && continue
+    echo ">>> rem changed its default for ~/.config/$rel (you keep your own copy, $copy):"
+    diff -u --label "rem, before" --label "rem, now" "$a" "$b" || [ $? = 1 ]
+    changed=1
+  done < <(find user/config -type f -print0 | sort -z)
+  if [ "$changed" = 1 ]; then
+    echo ">>> Your copies were not changed: take what you want into them (or make the change on"
+    echo ">>> the desktop, then rem-sync-save)."
   fi
 fi
 
 rem-build
+
+if ! git diff --quiet HEAD -- flake.lock; then
+  rev=$(jq -r '.nodes.rem.locked.rev // "" | .[:7]' flake.lock)
+  git commit --quiet -m "Update rem${rev:+ to $rev}" -- flake.lock
+  echo ">>> Committed flake.lock${rev:+ (rem $rev)}."
+fi

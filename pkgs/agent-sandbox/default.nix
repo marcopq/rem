@@ -33,15 +33,17 @@
   rem-cli,
   # Antigravity Desktop (llm-agents), run inside the sandbox by its `antigravity` wrapper.
   antigravity-hub,
-  # This host's name (nixosConfigurations.<hostName>, homeConfigurations."marco@<hostName>").
+  # This host's name and its user (nixosConfigurations.<hostName>,
+  # homeConfigurations."<user>@<hostName>").
   hostName,
+  user,
 }:
 
 let
-  # Where agent-sandbox mounts the user's repo (the agent clone's origin); rem-cli's commands
-  # look for it there.
-  inherit (rem-cli) hostRepoInside;
-  # Where the build sandbox mounts the agent's home (read-only), and the agent's clone there.
+  # Where agent-sandbox mounts the user's repo and rem checkout (the agent clones' origins);
+  # rem-cli's commands look for them there.
+  inherit (rem-cli) hostRepoInside hostRemInside;
+  # Where the build sandbox mounts the agent's home (read-only), and the agent's config clone there.
   agentHomeInBuild = "/run/agent-home";
   agentRepoInBuild = "${agentHomeInBuild}/nixos-config";
   applyUnitPath = "/org/freedesktop/systemd1/unit/rem_2dapply_2eservice";
@@ -104,7 +106,12 @@ let
       libnotify
     ];
     vars = {
-      inherit hostRepoInside agentHomeInBuild applyUnitPath;
+      inherit
+        hostRepoInside
+        hostRemInside
+        agentHomeInBuild
+        applyUnitPath
+        ;
       hyprctlReadonly = lib.getExe hyprctlReadonly;
       screenshotd = lib.getExe screenshotd;
       wlSecurityContext = lib.getExe wlSecurityContext;
@@ -133,7 +140,7 @@ let
       libnotify
     ];
     vars = {
-      inherit hostName agentRepoInBuild;
+      inherit hostName user agentHomeInBuild;
       agentSandbox = lib.getExe agentSandbox;
       applySwitch = lib.getExe applySwitch;
       zeditor = "${zed-editor}/bin/zeditor";
@@ -153,7 +160,7 @@ let
       git
       util-linux
     ];
-    vars = { inherit hostRepoInside; };
+    vars = { inherit hostRepoInside hostRemInside; };
   };
   screenshot = python "screenshot";
 

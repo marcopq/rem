@@ -1,25 +1,28 @@
-# rem-apply: inside the sandbox, ask the host to apply the agent's last commit (the
-# rem-apply user service, rem-apply-ui) and wait for the result.
+# rem-apply: inside the sandbox, ask the host to apply the agent's last commits (the user's config
+# and, if cloned, rem; the rem-apply user service, rem-apply-ui) and wait for the result.
 # Usage: rem-apply
 # Exit status: 0 applied, 1 failed, 2 cancelled by the user. Set by default.nix: $applyUnitPath.
 
-cd "$HOME/nixos-config"
-if [ -n "$(git status --porcelain)" ]; then
-  echo "Uncommitted changes: commit them first; rem-apply applies the last commit." >&2
-  exit 1
-fi
-# Put the agent's commits on top of the user's latest main, in case it did not pull.
-git fetch --quiet origin
-if ! git merge-base --is-ancestor origin/main HEAD; then
-  if git rebase --quiet origin/main; then
-    echo "Rebased your commits onto the user's new commits in main."
-  else
-    git rebase --abort
-    echo "Your commits conflict with new commits in the user's main:" \
-      "run 'git pull --rebase', resolve the conflicts and rem-build again." >&2
+for repo in "$HOME/nixos-config" "$HOME/rem"; do
+  [ -e "$repo/.git" ] || continue
+  cd "$repo"
+  if [ -n "$(git status --porcelain)" ]; then
+    echo "Uncommitted changes in $repo: commit them first; rem-apply applies the last commit." >&2
     exit 1
   fi
-fi
+  # Put the agent's commits on top of the user's latest main, in case it did not pull.
+  git fetch --quiet origin
+  if ! git merge-base --is-ancestor origin/main HEAD; then
+    if git rebase --quiet origin/main; then
+      echo "Rebased your commits in $repo onto the user's new commits in main."
+    else
+      git rebase --abort
+      echo "Your commits in $repo conflict with new commits in the user's main:" \
+        "run 'git pull --rebase' there, resolve the conflicts and rem-build again." >&2
+      exit 1
+    fi
+  fi
+done
 
 # The start job ends when the service does, even if it is killed, so this cannot hang.
 # (The unit's own properties are lost when systemd unloads it after a successful run.)

@@ -1,7 +1,7 @@
 {
   // User Omarchy menu extension (loaded live from ~/.config/omarchy/extensions/omarchy-menu.jsonc)
   // over pkgs/omarchy's empty default/omarchy/omarchy-menu.jsonc, so menu edits apply via
-  // `nh home switch` without a password and reload without restarting the shell.
+  // `rem-switch home` without a password and reload without restarting the shell.
   // Format: docs/menu.md in Omarchy (only whole-line // comments are allowed).
 
   // Root Menu

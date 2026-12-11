@@ -9,8 +9,10 @@ Rules for this folder, which holds every package the flake builds itself.
 - The user's commands live in `pkgs/rem-cli/rem-<name>.sh`: plain bash that starts with two header
   lines, `# rem-<name>: <what it does, one line>.` and `# Usage: rem-<name> <args>`. Each one is
   registered with one entry (name + dependencies) in `pkgs/rem-cli/default.nix`; values that come
-  from Nix (like the host name) are passed there as `vars`, not written into the script. Menus,
-  keybindings and agents call commands by their `rem-*` name. Exception: `rem-apply` and its
+  from Nix (like the host name) are passed there as `vars`, not written into the script. Commands
+  that build the user's repo start with `lib/repos.sh` (`repos = true`), which adds the unpublished
+  rem checkout; commands that are actions of one tool share one script (`script`, as
+  `rem-sync-*`). Menus, keybindings and agents call commands by their `rem-*` name. Exception: `rem-apply` and its
   helpers belong to the agent sandbox and live in `pkgs/agent-sandbox/`.
 - A package with code keeps its tests in `pkgs/<name>/tests/` (built by its `default.nix`) and
   exposes them as `passthru.tests`; `nix flake check` runs them under the package's name when

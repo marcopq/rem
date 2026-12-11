@@ -3,9 +3,9 @@
 # --config: the sandbox home/agent-sandbox.nix describes in <file> (JSON: label, PATH, mounts,
 #   D-Bus calls, hyprctl queries, files for agent-sandbox-seed).
 # --build: minimal sandbox used by rem-apply on the host: no D-Bus, display or GPU, an empty
-#   $HOME (plus a build cache), the user's repo and the agent's home read-only.
-# Set by default.nix: $hostRepoInside, $agentHomeInBuild, $applyUnitPath, $hyprctlReadonly,
-# $screenshotd, $wlSecurityContext.
+#   $HOME (plus a build cache), the user's repo, the rem checkout and the agent's home read-only.
+# Set by default.nix: $hostRepoInside, $hostRemInside, $agentHomeInBuild, $applyUnitPath,
+# $hyprctlReadonly, $screenshotd, $wlSecurityContext.
 
 U=$HOME
 R=${XDG_RUNTIME_DIR:?}
@@ -36,6 +36,7 @@ case "${1:-}" in
     --tmpfs "$U"
     --bind "$U/.cache/rem-apply" "$U/.cache"
     --ro-bind "$U/nixos-config" "$U/nixos-config"
+    --ro-bind-try "$U/rem" "$U/rem"
     # The agent's whole home, so symlinks the agent left there (e.g. ~/nixos-config) resolve
     # inside this sandbox, never on the host.
     --ro-bind-try "$SBX_HOME" "$agentHomeInBuild"
@@ -134,10 +135,12 @@ for d in /dev/nvidia*; do
   if [ -e "$d" ]; then args+=(--dev-bind "$d" "$d"); fi
 done
 args+=(
-  # Home: private dir with the agent's clone and the user's repo as its origin (ro). The user
-  # reaches this home from the host at $SBX_HOME.
+  # Home: private dir with the agent's clones and the user's repos as their origins (ro): their
+  # config and the rem checkout, if they have one. The user reaches this home from the host at
+  # $SBX_HOME.
   --bind "$SBX_HOME" "$U"
   --ro-bind "$U/nixos-config" "$hostRepoInside"
+  --ro-bind-try "$U/rem" "$hostRemInside"
 )
 # The config's mounts, in order: read-only, writable, then hidden (an empty dir over it).
 # An entry is a path (mounted at the same place) or {from, to}.

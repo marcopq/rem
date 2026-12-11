@@ -12,7 +12,7 @@
 
 let
   # Login screen palette (Navy). Kept independent from pkgs/omarchy-theme so session theme
-  # and wallpaper edits apply via `nh home switch` without touching /run/current-system.
+  # and wallpaper edits apply via `rem-switch home` without touching /run/current-system.
   greeterColors = pkgs.writeText "omarchy-login-colors" ''
     background=#171c2b
     foreground=#dee4f2

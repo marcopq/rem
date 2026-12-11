@@ -1,0 +1,36 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/run/current-system/sw/bin/agent-guard --antigravity",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "read_file|write_file|edit_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/run/current-system/sw/bin/agent-guard --antigravity",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "call_mcp_tool|list_resources|read_resource|mcp_.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/run/current-system/sw/bin/agent-guard --antigravity",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}
