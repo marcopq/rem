@@ -61,6 +61,29 @@
         root = ./template;
       };
 
+      # What rem's CI (.github/workflows/update.yml) builds before it publishes an update: a
+      # user's repo (ci/) whose machine has every switch on.
+      ci = self.lib.mkFlake {
+        inputs.rem = self;
+        root = ./ci;
+      };
+      ciHost = ci.nixosConfigurations.ci;
+
+      # A repo's hosts, evaluated (not built): system and Home Manager.
+      hostsEval =
+        name: repo:
+        pkgs.writeText name (
+          lib.concatLines (
+            lib.mapAttrsToList (
+              name: host:
+              "${name} ${builtins.unsafeDiscardStringContext host.config.system.build.toplevel.drvPath}"
+            ) repo.nixosConfigurations
+            ++ lib.mapAttrsToList (
+              name: home: "${name} ${builtins.unsafeDiscardStringContext home.activationPackage.drvPath}"
+            ) repo.homeConfigurations
+          )
+        );
+
       # rem's own packages, for the checks below (no host-specific package is used there).
       ownPkgs = import ./pkgs {
         inherit pkgs inputs;
@@ -97,6 +120,24 @@
         description = "A user's repo on top of rem: user/, user/config/ and hosts/";
       };
 
+      # For CI only (`nix flake check` skips legacyPackages, so rem-build does not build them).
+      # `system` and `home`: ci/'s machine, built in full. `cached`: what users download from a
+      # cache instead of compiling, so an update that would make them compile it is not
+      # published: the CachyOS kernel (lantian's cache) and the agents (numtide's).
+      legacyPackages.x86_64-linux.ci = {
+        system = ciHost.config.system.build.toplevel;
+        home = (lib.head (lib.attrValues ci.homeConfigurations)).activationPackage;
+        cached = {
+          kernel = ciHost.config.boot.kernelPackages.kernel;
+          inherit (inputs.llm-agents.packages.x86_64-linux)
+            t3code
+            claude-code
+            antigravity-cli
+            antigravity-hub
+            ;
+        };
+      };
+
       # `nix fmt` formats every .nix file in the repo with the official formatter (nixfmt via treefmt).
       formatter.x86_64-linux = pkgs.nixfmt-tree;
 
@@ -108,19 +149,10 @@
           touch $out
         '';
 
-        # The template's hosts, evaluated (not built): system and Home Manager. rem has no hosts
-        # of its own, so this is what checks that the modules evaluate.
-        template-eval = pkgs.writeText "template-eval" (
-          lib.concatLines (
-            lib.mapAttrsToList (
-              name: host:
-              "${name} ${builtins.unsafeDiscardStringContext host.config.system.build.toplevel.drvPath}"
-            ) template.nixosConfigurations
-            ++ lib.mapAttrsToList (
-              name: home: "${name} ${builtins.unsafeDiscardStringContext home.activationPackage.drvPath}"
-            ) template.homeConfigurations
-          )
-        );
+        # The template's hosts and CI's, evaluated. rem has no hosts of its own, so this is what
+        # checks that the modules evaluate, the optional ones (ci/) too.
+        template-eval = hostsEval "template-eval" template;
+        ci-eval = hostsEval "ci-eval" ci;
       }
       # Each of rem's shell plugins, validated (pkgs/rem-plugins).
       // lib.mapAttrs' (id: drv: lib.nameValuePair "rem-plugin-${id}" drv) ownPkgs.rem-plugins.plugins

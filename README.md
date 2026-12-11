@@ -45,17 +45,24 @@ unpublished work.
 
 ## Developing rem
 
-1. Change `~/rem`; `rem-build` and `rem-switch` use it as it is, committed or not.
-2. Publish: commit and push rem.
+1. On a branch of `~/rem` started from the published rem (`git pull`), change it;
+   `REM_REPO=~/rem rem-build` and `REM_REPO=~/rem rem-switch` use it as it is, committed or not.
+2. Publish: commit, `git pull --rebase` (CI may have published a new `flake.lock`) and push rem.
 3. `rem-update` in the user's repo moves its `flake.lock` to the published rem and commits it.
 
 A change that needs the user's repo too is two commits, rem first: the user's repo never points
 at an unpublished rem.
 
-Updating nixpkgs, Omarchy and the rest of rem's inputs: `scripts/bump-upstream.sh` updates them,
-lists the Omarchy patches nixarchy added or removed, merges Omarchy's changes into rem's defaults
-of the desktop's files (`home/config/`) and builds. Commit `flake.lock` and `home/config/`
-together.
+rem's inputs except nixarchy (nixpkgs, Home Manager, the kernel, the agents…) are updated every
+day by CI (`.github/workflows/update.yml`): it publishes the new `flake.lock` only when the checks
+pass, a full system with every switch on (`ci/`) builds, and the kernel and the agents still come
+from their caches. A failed run publishes nothing and GitHub emails it. Scheduled runs only start
+from `main`.
+
+Updating Omarchy (the release nixarchy pins) is by hand: `scripts/bump-upstream.sh` updates the
+inputs, lists the Omarchy patches nixarchy added or removed, merges Omarchy's changes into rem's
+defaults of the desktop's files (`home/config/`) and builds. Commit `flake.lock` and
+`home/config/` together.
 
 ## Installing
 

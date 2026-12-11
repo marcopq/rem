@@ -5,8 +5,8 @@ This repo is rem, the distro. The user's own settings and machines live in their
 
 - Write code comments, commit messages and docs in English.
 - Before committing or applying, run `REM_REPO=~/rem rem-build`: it formats and checks rem
-  (`nix fmt`, `nix flake check`, which also evaluates the template's host) and builds the
-  user's repo with this checkout (`nh os build`, `nh home build`).
+  (`nix fmt`, `nix flake check`, which also evaluates the template's and `ci/`'s hosts) and
+  builds the user's repo with this checkout (`nh os build`, `nh home build`).
 - Before adding or moving a module, read `ARCHITECTURE.md`: what each folder is for and what goes
   in `os/`, `home/`, and in a user's `user/` and `hosts/`.
 - Packages and the user's commands (`rem-*`) are built in `pkgs/`; follow `pkgs/AGENTS.md`.
@@ -16,9 +16,9 @@ This repo is rem, the distro. The user's own settings and machines live in their
   password) and `REM_REPO=~/rem rem-switch` (the system, then Home Manager). It must contain the
   published rem: rebase the branch when rem's CI published a newer lock. Run these yourself;
   never ask the user to run them.
-- Publishing is commit and push rem, then `rem-update` in the user's repo (it commits the new
-  `flake.lock`). A change that also needs the user's repo is two commits, rem first: the user's
-  repo never points at an unpublished rem.
+- Publishing is commit, `git pull --rebase` (rem's CI commits `flake.lock` daily) and push rem,
+  then `rem-update` in the user's repo (it commits the new `flake.lock`). A change that also needs
+  the user's repo is two commits, rem first: the user's repo never points at an unpublished rem.
 - Files the desktop rewrites itself (Omarchy's panels and menus) are only seeded with
   `remLib.seedFile` (copied once when missing), so the user's changes survive a
   rebuild. Never link them from the store.

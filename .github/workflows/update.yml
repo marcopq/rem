@@ -1,0 +1,100 @@
+# Updates rem's flake inputs every day and publishes the new flake.lock only when rem still checks
+# and builds with it, so users get the latest tested nixos-unstable with rem-update (rem#11).
+# nixarchy (the Omarchy release) stays out: scripts/bump-upstream.sh merges it by hand (rem#12).
+# A failed run publishes nothing, and GitHub emails the failure.
+name: update
+
+on:
+  schedule:
+    - cron: "0 4 * * *"
+  workflow_dispatch:
+  # TEMPORARY, to test this workflow before it is on main: remove before merging.
+  push:
+    branches: [ci-update]
+
+permissions:
+  contents: write
+
+# Never two at once on a branch, and never cancelled halfway.
+concurrency:
+  group: update-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+
+      # The runner keeps ~20 GB free; a full system and its builds need far more. Before Nix.
+      - uses: wimpysworld/nothing-but-nix@v12
+
+      - uses: cachix/install-nix-action@v32.1.0
+        with:
+          # rem's caches (os/boot.nix, os/agents.nix), in the system nix.conf: the flake's own
+          # nixConfig would not reach the daemon. The action also passes the job's GitHub token,
+          # so updating the inputs is not rate-limited.
+          extra_nix_config: |
+            extra-substituters = https://cache.lantian.pub/lantian https://cache.numtide.com
+            extra-trusted-public-keys = lantian:WVGO7vsRMSEN+h7Lp7kv6SAmrkEXgUGbbXm7jMDjBuQ= niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g=
+
+      # The agent sandbox's tests run bwrap, which Ubuntu's AppArmor stops from creating user
+      # namespaces.
+      - name: Allow user namespaces
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
+      - name: Update the inputs
+        id: update
+        run: |
+          cp flake.lock "$RUNNER_TEMP/old.lock"
+          mapfile -t inputs < <(jq -r '.nodes.root.inputs | keys[] | select(. != "nixarchy")' flake.lock)
+          nix flake update "${inputs[@]}"
+          # One line per input that moved: "- nixpkgs: f13cc22 (2026-12-06) -> a349d4b (2026-12-09)".
+          jq -rn --slurpfile old "$RUNNER_TEMP/old.lock" --slurpfile new flake.lock '
+            def info($l; $i): $l.nodes[$l.nodes.root.inputs[$i]].locked
+              | "\((.rev // .narHash)[0:7]) (\(.lastModified | todate | .[0:10]))";
+            $new[0].nodes.root.inputs | keys[] as $i
+            | select(info($old[0]; $i) != info($new[0]; $i))
+            | "- \($i): \(info($old[0]; $i)) -> \(info($new[0]; $i))"' > "$RUNNER_TEMP/changes"
+          if git diff --quiet -- flake.lock; then
+            echo "Nothing to update." >> "$GITHUB_STEP_SUMMARY"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            cat "$RUNNER_TEMP/changes" >> "$GITHUB_STEP_SUMMARY"
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      # What users download instead of compiling (legacyPackages.ci.cached in flake.nix): only
+      # substituted here, so a lock that would make them compile it fails.
+      - name: Check the caches
+        if: steps.update.outputs.changed == 'true'
+        run: |
+          targets=()
+          for name in $(nix eval --json .#ci.cached --apply builtins.attrNames | jq -r '.[]'); do
+            targets+=(".#ci.cached.$name^*")
+          done
+          nix build --no-link --max-jobs 0 "${targets[@]}"
+
+      - name: Check rem
+        if: steps.update.outputs.changed == 'true'
+        run: nix flake check -L
+
+      - name: Build a full system and home
+        if: steps.update.outputs.changed == 'true'
+        run: nix build --no-link -L .#ci.system .#ci.home
+
+      - name: Disk left
+        if: always()
+        run: df -h / /nix
+
+      # Only flake.lock, on the branch this ran on. If the branch moved meanwhile the push fails:
+      # a rebase would publish a lock never tested with the new commits.
+      - name: Publish flake.lock
+        if: steps.update.outputs.changed == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          { echo "flake.lock: update inputs" && echo && cat "$RUNNER_TEMP/changes"; } |
+            git commit --quiet -F - -- flake.lock
+          git push origin "HEAD:${GITHUB_REF_NAME}"

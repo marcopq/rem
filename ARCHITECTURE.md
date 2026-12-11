@@ -21,6 +21,8 @@ rem:
   `pkgs/AGENTS.md`).
 - `lib/`: `mkFlake`, which turns a user's repo into hosts.
 - `template/`: a new user's repo; `nix flake check` evaluates its host.
+- `ci/`: the user's repo rem's CI builds before publishing an update: the template's, with every
+  switch on.
 - `scripts/`: rem's own maintenance (`bump-upstream.sh`) and tools for the test VM (`vm/`).
 
 A user's repo (see `template/`):
