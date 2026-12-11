@@ -24,9 +24,8 @@
 
 let
   # name: the command is rem-<name>. deps: packages put on its PATH (`nix` is the system's).
-  # vars: Nix values the script needs, set as shell variables before its text. script: the
-  # ./rem-<script>.sh it runs, when several commands share one (default: its name). repos: starts
-  # with ./lib/repos.sh (in the user's repo, with the rem checkout when it has unpublished changes).
+  # vars: Nix values the script needs, set as shell variables before its text. repos: starts with
+  # ./lib/repos.sh (in the user's repo, with the rem checkout when it has unpublished changes).
   commands = [
     {
       name = "build";
@@ -55,25 +54,21 @@ let
       vars = { inherit hostName user; };
       repos = true;
     }
-  ]
-  ++
-    map
-      (action: {
-        name = "sync-${action}";
-        script = "sync";
-        deps = [
-          coreutils
-          diffutils
-          jq
-        ];
-        vars = { inherit action; };
-      })
-      [
-        "diff"
-        "save"
-        "restore"
-      ]
-  ++ [
+    {
+      name = "config-sync";
+      deps = [
+        coreutils
+        diffutils
+        jq
+      ];
+    }
+    {
+      name = "config-restore";
+      deps = [
+        coreutils
+        diffutils
+      ];
+    }
     {
       name = "try";
       deps = [ ];
@@ -97,19 +92,19 @@ let
       name,
       deps,
       vars ? { },
-      script ? name,
       repos ? false,
     }:
     writeShellApplication {
       name = "rem-${name}";
       runtimeInputs = deps;
       text =
-        # Always quoted: shellcheck reads `action=diff` as a command's output assigned (SC2209).
+        # Always quoted: shellcheck reads some unquoted values as a command's output assigned
+        # (SC2209).
         lib.concatLines (
           lib.mapAttrsToList (n: v: "${n}='${lib.replaceStrings [ "'" ] [ "'\\''" ] v}'") vars
         )
         + lib.optionalString repos (builtins.readFile ./lib/repos.sh)
-        + builtins.readFile ./rem-${script}.sh;
+        + builtins.readFile ./rem-${name}.sh;
     };
   # rem-<name> by name.
   programs = lib.listToAttrs (map (c: lib.nameValuePair c.name (mkCommand c)) commands);
@@ -121,9 +116,8 @@ symlinkJoin {
     inherit hostRepoInside hostRemInside;
     tests = callPackage ./tests {
       programs = [
-        programs.sync-diff
-        programs.sync-save
-        programs.sync-restore
+        programs.config-sync
+        programs.config-restore
       ];
     };
   };

@@ -4,8 +4,8 @@
 #
 # Files the desktop itself rewrites are only seeded (remLib.seedFile): copied once when missing,
 # so changes made in the desktop survive a switch. Delete one to get the default back. Those
-# rem-sync handles (../rem-sync.nix) are seeded from the saved copy: use `rem-sync-restore` for
-# them instead.
+# rem-config-sync handles (../rem-config.nix) are seeded from the saved copy: use
+# `rem-config-restore` for them instead.
 {
   config,
   lib,

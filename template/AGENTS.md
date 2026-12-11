@@ -6,7 +6,7 @@ checkout, `~/rem`; read its `AGENTS.md` and `ARCHITECTURE.md` before touching it
 
 - `user/`: the user's settings on every machine (`os.nix` for the system, `home.nix` for Home
   Manager). `user/config/`: their own copies of the desktop's files, laid out like `~/.config`
-  (written by `rem-sync-save`). `hosts/<host>/`: what only that machine has; each directory is a
+  (written by `rem-config-sync`). `hosts/<host>/`: what only that machine has; each directory is a
   machine.
 - Write code comments, commit messages and docs in English.
 - Before committing or applying, run `rem-build`.

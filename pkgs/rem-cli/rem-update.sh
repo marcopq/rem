@@ -34,7 +34,7 @@ if [ "$old" != "$new" ] && [ -d user/config ]; then
   done < <(find user/config -type f -print0 | sort -z)
   if [ "$changed" = 1 ]; then
     echo ">>> Your copies were not changed: take what you want into them (or make the change on"
-    echo ">>> the desktop, then rem-sync-save)."
+    echo ">>> the desktop, then rem-config-sync)."
   fi
 fi
 

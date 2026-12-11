@@ -22,9 +22,8 @@ rem-switch                # apply: the system (asks for the password), then the 
 rem-switch home           # apply only the home config (no password)
 rem-update                # update the user's repo to the published rem, show what rem changed
                           # in the desktop files the user keeps copies of, build, commit flake.lock
-rem-sync-diff             # what changed on the desktop since the last save
-rem-sync-save             # save the desktop's files into user/config/ (then commit)
-rem-sync-restore          # put the saved copies back on the desktop
+rem-config-sync           # save the desktop's changed files into user/config/ (then commit)
+rem-config-restore        # put the saved copies back on the desktop
 ```
 
 Apply only with `rem-switch`: a plain `nh os switch` builds the published rem and undoes
@@ -34,9 +33,9 @@ unpublished work.
 > `git add` it before rebuilding (otherwise it fails with "path does not exist").
 
 - Files the desktop rewrites itself are only seeded: changes made in the desktop survive a
-  rebuild. Those rem-sync handles (the shell's layout and text size, foot's config) are configured
-  from the desktop and saved with `rem-sync-save`; to go back to the saved copy use
-  `rem-sync-restore`, never delete `shell.json` while the shell runs (it writes Omarchy's defaults
+  rebuild. Those rem-config-sync handles (the shell's layout and text size, foot's config) are
+  configured from the desktop and saved with `rem-config-sync`; to go back to the saved copy use
+  `rem-config-restore`, never delete `shell.json` while the shell runs (it writes Omarchy's defaults
   over the new seed). For the others, delete the file to get the default back.
 - Root for coding agents goes through `pkexec`: Omarchy's password prompt shows the command and
   which agent asked.

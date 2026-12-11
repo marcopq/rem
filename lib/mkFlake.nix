@@ -2,7 +2,7 @@
 # Every directory in hosts/ is a machine, named after it: its system is rem's modules +
 # user/os.nix + hosts/<host>/, its Home Manager config (`<user>@<host>`) rem's home modules +
 # user/home.nix + hosts/<host>/home.nix, and user/config/ holds the user's own copies of the
-# desktop's files (rem-sync). Adding a machine is adding its folder (and `git add`-ing it: a flake
+# desktop's files (rem-config-sync). Adding a machine is adding its folder (and `git add`-ing it: a flake
 # only sees tracked files); the user's flake.nix never changes.
 remInputs:
 {
@@ -57,7 +57,7 @@ let
         (root + "/user/home.nix")
         (root + "/hosts/${hostName}/home.nix")
       ]
-      ++ lib.optional (builtins.pathExists userConfig) { rem.sync.userConfig = userConfig; };
+      ++ lib.optional (builtins.pathExists userConfig) { rem.config.userConfig = userConfig; };
     };
 
   nixosConfigurations = lib.genAttrs hosts mkHost;

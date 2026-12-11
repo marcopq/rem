@@ -1,12 +1,12 @@
 # The files the desktop rewrites itself (Omarchy's shell and commands) that rem ships a default for
 # and the user may keep their own copy of. rem's defaults are in ./config and the user's copies in
-# their repo's user/config (rem.sync.userConfig), both laid out like ~/.config, as Omarchy's own
+# their repo's user/config (rem.config.userConfig), both laid out like ~/.config, as Omarchy's own
 # config/ is. Every file found there is handled; no list to keep.
 #
 # Each file is seeded from the user's copy, else rem's default, when missing, so a new install
 # starts as saved; after that the desktop's file is the user's and is never overwritten by a
-# switch. rem-sync-diff shows what changed on the desktop since the last save, rem-sync-save copies
-# it into user/config and rem-sync-restore puts the saved copy back (pkgs/rem-cli/rem-sync.sh).
+# switch. rem-config-sync copies the desktop's changes into user/config and rem-config-restore puts
+# the saved copy back (pkgs/rem-cli/rem-config-*.sh).
 # Never delete shell.json while the shell runs to get it seeded again: the shell falls back to
 # Omarchy's defaults and, as soon as a widget saves a setting, writes them over the new seed (seen
 # 2026-12-08).
@@ -22,7 +22,7 @@
 }:
 
 let
-  cfg = config.rem.sync;
+  cfg = config.rem.config;
   # The files under a folder, by their path inside it. Each is copied to the store on its own, so
   # its path changes only with its content, not with every commit of the repo holding it.
   filesIn =
@@ -47,7 +47,7 @@ let
   defaults = filesIn ./config;
 in
 {
-  options.rem.sync = {
+  options.rem.config = {
     userConfig = lib.mkOption {
       type = lib.types.nullOr lib.types.path;
       default = null;
@@ -60,17 +60,17 @@ in
       type = lib.types.attrsOf lib.types.path;
       readOnly = true;
       description = ''
-        Each file rem-sync handles, by its path under ~/.config: the copy it is seeded from (the
+        Each file rem-config-sync handles, by its path under ~/.config: the copy it is seeded from (the
         user's, else rem's default).
       '';
     };
   };
 
   config = lib.mkMerge [
-    { rem.sync.files = defaults // filesIn cfg.userConfig; }
+    { rem.config.files = defaults // filesIn cfg.userConfig; }
 
     (lib.mkIf config.rem.desktop.enable {
-      home.activation.remSyncSeed = lib.hm.dag.entryAfter [ "linkGeneration" ] (
+      home.activation.remConfigSeed = lib.hm.dag.entryAfter [ "linkGeneration" ] (
         lib.concatStrings (
           lib.mapAttrsToList (
             rel: source:
@@ -82,9 +82,9 @@ in
         )
       );
 
-      # The list rem-sync reads: one "<path under ~/.config>\t<rem's default>" line each, "-" when
+      # The list rem-config-* read: one "<path under ~/.config>\t<rem's default>" line each, "-" when
       # rem ships none. The user's copy is always user/config/<path> in their repo.
-      xdg.configFile."rem/sync-files".text = lib.concatLines (
+      xdg.configFile."rem/config-files".text = lib.concatLines (
         lib.mapAttrsToList (
           rel: _: "${rel}\t${if defaults ? ${rel} then "${defaults.${rel}}" else "-"}"
         ) cfg.files

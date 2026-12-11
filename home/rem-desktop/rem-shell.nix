@@ -3,12 +3,12 @@
 #
 # The layout, ~/.config/omarchy/shell.json, is the shell's own file (the bar, Setup,
 # `omarchy plugin` and `omarchy dock` rewrite it): it is configured from the desktop and saved in
-# the user's user/config/omarchy/shell.json with `rem-sync-save`; rem's default is
-# ../config/omarchy/shell.json (../rem-sync.nix seeds it). Its format is docs/omarchy-shell.md in
+# the user's user/config/omarchy/shell.json with `rem-config-sync`; rem's default is
+# ../config/omarchy/shell.json (../rem-config.nix seeds it). Its format is docs/omarchy-shell.md in
 # Omarchy. rem's default holds, among the rest:
 # - which plugins are on: a rem.* plugin linked here runs only once shell.json lists it (in
 #   bar.layout, like rem.taskbar, or in plugins; enable a new one with `omarchy plugin enable
-#   <id>`, then `rem-sync-save`), and the built-ins in disabledPlugins are off
+#   <id>`, then `rem-config-sync`), and the built-ins in disabledPlugins are off
 #   (shell/services/PluginRegistry.qml isEnabled). Off here: omarchy.agents, local-models and
 #   dev-gallery (coding agents use T3 Code), fingerprint and remote-session.
 # - idle: screensaver and lock 0 disable each one (shell/plugins/services/idle/Service.qml):
@@ -41,7 +41,7 @@ let
   # The plugins the saved shell.json (the user's copy, else rem's) turns on, where the shell looks
   # (PluginRegistry.qml findEntryLocation): the selected bar, any bar section and `plugins`. An
   # entry is an id or an object with one.
-  saved = lib.importJSON config.rem.sync.files."omarchy/shell.json";
+  saved = lib.importJSON config.rem.config.files."omarchy/shell.json";
   entryId = entry: if builtins.isString entry then entry else entry.id or "";
   listedPlugins =
     lib.optional (saved.bar ? id) saved.bar.id
@@ -61,7 +61,7 @@ in
     warnings = map (
       drv:
       "rem-shell: ${drv.id} is installed but the saved shell.json does not turn it on: "
-      + "enable it (`omarchy plugin enable ${drv.id}`), then `rem-sync-save`."
+      + "enable it (`omarchy plugin enable ${drv.id}`), then `rem-config-sync`."
     ) (lib.filter (drv: !lib.elem drv.id listedPlugins) plugins);
 
     # Omarchy's menu extension (loaded live over pkgs/omarchy's empty base menu).
@@ -74,7 +74,7 @@ in
     # reloading every plugin). Reconcile only: a right link is left alone, a real directory or file
     # there (a plugin being developed, or one from `omarchy plugin add`) is the user's, and links
     # of plugins no longer declared are removed.
-    home.activation.remShellPlugins = lib.hm.dag.entryAfter [ "remSyncSeed" ] ''
+    home.activation.remShellPlugins = lib.hm.dag.entryAfter [ "remConfigSeed" ] ''
       # Activation is one bash script: every variable here is prefixed to keep it apart.
       remShellPlugins_pluginDir=${lib.escapeShellArg pluginDir}
       remShellPlugins_managedList=${lib.escapeShellArg managedList}
