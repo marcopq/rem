@@ -44,5 +44,10 @@ fi
 if [ -d "$hostRemInside" ] && [ ! -e "$HOME/rem/.git" ]; then
   git clone --quiet --no-hardlinks "$hostRemInside" "$HOME/rem"
 fi
+# rem-build builds with the agent's rem clone, published or not (rem-cli's lib/repos.sh), as
+# rem-apply applies it: only when the user has a rem checkout.
+if [ -d "$hostRemInside" ] && [ -e "$HOME/rem/.git" ]; then
+  export REM_REPO=$HOME/rem
+fi
 exec {lock}>&-
 exec "$@"

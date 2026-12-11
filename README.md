@@ -30,9 +30,6 @@ rem-pkg-add <packages>    # install packages from nixpkgs into user/packages.jso
 rem-pkg-drop <packages>   # remove them again
 ```
 
-Apply only with `rem-switch`: a plain `nh os switch` builds the published rem and undoes
-unpublished work.
-
 > Flakes inside a git repo **only see files tracked by git**. If you create a new file,
 > `git add` it before rebuilding (otherwise it fails with "path does not exist").
 

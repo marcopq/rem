@@ -116,11 +116,12 @@ let
         findutils
         git
         jq
-        # rem-update builds with rem-build, then applies with rem-switch.
+        # rem-update builds with rem-build, then applies with rem-switch (or only rem-switch-home).
         programs.build
         programs.switch
+        programs.switch-home
       ];
-      vars = { inherit hostName; };
+      vars = { inherit hostName user; };
     }
   ];
 

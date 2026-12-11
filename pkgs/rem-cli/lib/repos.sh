@@ -4,7 +4,6 @@
 # to build with instead (development: `REM_REPO=~/rem rem-build`). That checkout must contain the
 # pinned rem: an older one would quietly undo published changes (rem's CI publishes new locks).
 repo=${NH_FLAKE:-$HOME/nixos-config}
-export NH_FLAKE=$repo
 rem_repo=""
 if [ -n "${REM_REPO:-}" ]; then
   # Absolute before the cd below, so REM_REPO=. names the folder it was run from.
@@ -12,8 +11,11 @@ if [ -n "${REM_REPO:-}" ]; then
     echo "rem: REM_REPO=$REM_REPO is not a git checkout of rem." >&2
     exit 1
   fi
+  # Absolute for the rem-* this one runs too (rem-switch-home may run rem-switch).
+  export REM_REPO=$rem_repo
 fi
 cd "$repo"
+export NH_FLAKE=$PWD
 override=()
 if [ -n "$rem_repo" ]; then
   locked=""

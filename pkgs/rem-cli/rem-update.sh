@@ -5,12 +5,13 @@
 # Applies with rem-switch (the system asks for the password, then the home config). If the build
 # fails, or it stops before the system is applied (password cancelled, Ctrl-C, the window closed),
 # flake.lock is put back. Never changes the user's copies (user/config/). The repo is $NH_FLAKE,
-# default ~/nixos-config. Set by default.nix: $hostName.
+# default ~/nixos-config. Set by default.nix: $hostName, $user.
 if [ $# != 0 ]; then
   echo "Usage: rem-update" >&2
   exit 2
 fi
 cd "${NH_FLAKE:-$HOME/nixos-config}"
+export NH_FLAKE=$PWD
 if ! git diff --quiet HEAD -- flake.lock; then
   echo "rem-update: flake.lock has uncommitted changes; commit or drop them first." >&2
   exit 1
@@ -66,11 +67,19 @@ echo ">>> nix flake update" && nix flake update
 new=$(rem_path)
 
 if cmp -s "$saved" flake.lock; then
-  # Nothing new; still apply when the system does not run this repo yet (a pulled lock).
+  # Nothing new; still apply what does not run this repo yet (a pulled lock, an earlier run whose
+  # home config failed).
   toplevel=$(nix eval --raw ".#nixosConfigurations.$hostName.config.system.build.toplevel.outPath")
   if [ "$toplevel" = "$system" ]; then
     applied=1
-    echo ">>> Already up to date."
+    home=$(nix eval --raw ".#homeConfigurations.\"$user@$hostName\".activationPackage.outPath")
+    state=${XDG_STATE_HOME:-$HOME/.local/state}
+    if [ "$home" = "$(readlink -f "$state/home-manager/gcroots/current-home" || true)" ]; then
+      echo ">>> Already up to date."
+    else
+      echo ">>> Nothing new, but the home config does not run this repo yet: applying it."
+      REM_REPO="" rem-switch-home
+    fi
     exit 0
   fi
   echo ">>> Nothing new, but the system does not run this repo yet: applying it."
@@ -100,5 +109,5 @@ fi
 # so a failing build stops before the password prompt.
 REM_REPO="" rem-build
 REM_REPO="" rem-switch
-commit
 applied=1
+commit

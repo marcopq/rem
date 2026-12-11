@@ -1,7 +1,7 @@
 # rem-build: format, check and build this host's system and home configs, without applying them.
 # Usage: rem-build
-# Builds the user's repo, with the rem checkout when it has unpublished changes (lib/repos.sh);
-# then rem itself is formatted and checked too. Set by default.nix: $hostName, $user,
+# Builds the user's repo with the rem its flake.lock pins, or with $REM_REPO's checkout
+# (lib/repos.sh); then that checkout is formatted and checked too. Set by default.nix: $hostName, $user,
 # $hostRepoInside, $hostRemInside.
 
 # In the agent sandbox, each clone's origin is the user's repo: say if it moved on since the last

@@ -70,10 +70,10 @@ jobs:
       - name: Check the caches
         if: steps.update.outputs.changed == 'true'
         run: |
+          mapfile -t names < <(nix eval --json .#ci.cached --apply builtins.attrNames | jq -r '.[]')
+          [ ${#names[@]} != 0 ]
           targets=()
-          for name in $(nix eval --json .#ci.cached --apply builtins.attrNames | jq -r '.[]'); do
-            targets+=(".#ci.cached.$name^*")
-          done
+          for name in "${names[@]}"; do targets+=(".#ci.cached.$name^*"); done
           nix build --no-link --max-jobs 0 "${targets[@]}"
 
       - name: Check rem
