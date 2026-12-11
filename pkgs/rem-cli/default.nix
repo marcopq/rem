@@ -24,8 +24,6 @@
 
 let
   # name: the command is rem-<name>. deps: packages put on its PATH (`nix` is the system's).
-  # vars: Nix values the script needs, set as shell variables before its text.
-  # name: the command is rem-<name>. deps: packages put on its PATH (`nix` is the system's).
   # vars: Nix values the script needs, set as shell variables before its text. script: the
   # ./rem-<script>.sh it runs, when several commands share one (default: its name). repos: starts
   # with ./lib/repos.sh (in the user's repo, with the rem checkout when it has unpublished changes).
@@ -88,6 +86,8 @@ let
         findutils
         git
         jq
+        # rem-update builds with rem-build.
+        programs.build
       ];
     }
   ];

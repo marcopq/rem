@@ -91,8 +91,16 @@ program_changes() {
 # config's, with rem's when it is in the run.
 build() {
   local flake outs override=()
+  local locked
   flake="git+file://$HOME/nixos-config?rev=$(git -C "$HOME/nixos-config" rev-parse agente)"
   if [ ${#repos[@]} = 2 ]; then
+    # The agent's rem must hold the rem its config pins: building an older one would quietly undo
+    # published changes.
+    locked=$(git -C "$HOME/nixos-config" show agente:flake.lock 2>/dev/null |
+      jq -r '.nodes.rem.locked.rev // empty' || true)
+    if [ -n "$locked" ] && ! git -C "$HOME/rem" merge-base --is-ancestor "$locked" agente 2>/dev/null; then
+      fail "El rem del agente no contiene el rem que fija su flake.lock: tiene que hacer 'git pull --rebase' en ~/rem."
+    fi
     override=(--override-input rem "git+file://$HOME/rem?rev=$(git -C "$HOME/rem" rev-parse agente)")
   fi
   busy "Construyendo el sistema…"
@@ -109,8 +117,9 @@ build() {
 # to $body (the notification). $1: a note for the top of both, or empty.
 summary() {
   local commits files kernel_old kernel_new home_old changes system apps r
+  # awk, not head: head stops reading, and the next git log would die of SIGPIPE (pipefail).
   commits=$(for r in "${repos[@]}"; do git -C "$HOME/$r" log --format="$r: %s" main..agente; done |
-    head -n 8 | cut -c1-100 | clean)
+    awk 'NR <= 8' | cut -c1-100 | clean)
   files=$(for r in "${repos[@]}"; do git -C "$HOME/$r" diff --name-only main agente; done)
   home_old=$(readlink -f "$home_current" || true)
   {
@@ -202,8 +211,11 @@ while true; do
       break
       ;;
     review)
-      # Project settings in .zed/ can make Zed run commands: then show only the diff.
-      if for r in "${repos[@]}"; do git -C "$HOME/$r" diff --name-only main agente; done | grep -q '^\.zed/'; then
+      # Project settings in .zed/ can make Zed run commands: then show only the diff. The list is
+      # read whole first: grep -q in a pipe stops early, a writer dies of SIGPIPE and, with
+      # pipefail, the check would pass.
+      changed=$(for r in "${repos[@]}"; do git -C "$HOME/$r" diff --name-only main agente; done)
+      if grep -q '^\.zed/' <<<"$changed"; then
         for r in "${repos[@]}"; do git -C "$HOME/$r" diff --src-prefix="a/$r/" --dst-prefix="b/$r/" main agente; done >"$state/cambios.diff"
         zed "$summary_file" "$state/cambios.diff"
       else
@@ -241,13 +253,17 @@ echo "Applied $(for r in "${repos[@]}"; do printf '%s %s ' "$r" "$(git -C "$HOME
 echo "RESULT=applied"
 
 # main follows what is now running. A checkout only moves if it is on main.
+stuck=()
 for r in "${repos[@]}"; do
   if [ "$(git -C "$HOME/$r" symbolic-ref --short -q HEAD)" != main ]; then
     git -C "$HOME/$r" update-ref refs/heads/main agente
   elif ! git -C "$HOME/$r" merge --ff-only --quiet agente 2>>"$log"; then
-    body="Aplicado, pero no pude avanzar main a 'agente' (¿cambios sin commitear en ~/$r?)." \
-      notify --urgency=critical
-    exit 0
+    stuck+=("$HOME/$r")
   fi
 done
+if [ ${#stuck[@]} != 0 ]; then
+  body="Aplicado, pero no pude avanzar main a 'agente' en ${stuck[*]} (¿cambios sin commitear?)." \
+    notify --urgency=critical
+  exit 0
+fi
 body=$done_msg notify --urgency=normal --expire-time=5000

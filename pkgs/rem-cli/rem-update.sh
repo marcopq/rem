@@ -38,7 +38,8 @@ if [ "$old" != "$new" ] && [ -d user/config ]; then
   fi
 fi
 
-rem-build
+# The published rem it is about to commit, not the ~/rem checkout.
+REM_REPO="" rem-build
 
 if ! git diff --quiet HEAD -- flake.lock; then
   rev=$(jq -r '.nodes.rem.locked.rev // "" | .[:7]' flake.lock)

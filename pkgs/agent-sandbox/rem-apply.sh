@@ -1,10 +1,13 @@
 # rem-apply: inside the sandbox, ask the host to apply the agent's last commits (the user's config
 # and, if cloned, rem; the rem-apply user service, rem-apply-ui) and wait for the result.
 # Usage: rem-apply
-# Exit status: 0 applied, 1 failed, 2 cancelled by the user. Set by default.nix: $applyUnitPath.
+# Exit status: 0 applied, 1 failed, 2 cancelled by the user. Set by default.nix: $applyUnitPath,
+# $hostRemInside.
 
 for repo in "$HOME/nixos-config" "$HOME/rem"; do
   [ -e "$repo/.git" ] || continue
+  # rem takes part only while the user has it (rem-apply-ui skips it too).
+  [ "$repo" != "$HOME/rem" ] || [ -d "$hostRemInside" ] || continue
   cd "$repo"
   if [ -n "$(git status --porcelain)" ]; then
     echo "Uncommitted changes in $repo: commit them first; rem-apply applies the last commit." >&2
@@ -16,7 +19,7 @@ for repo in "$HOME/nixos-config" "$HOME/rem"; do
     if git rebase --quiet origin/main; then
       echo "Rebased your commits in $repo onto the user's new commits in main."
     else
-      git rebase --abort
+      git rebase --abort 2>/dev/null || true
       echo "Your commits in $repo conflict with new commits in the user's main:" \
         "run 'git pull --rebase' there, resolve the conflicts and rem-build again." >&2
       exit 1

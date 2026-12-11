@@ -9,7 +9,8 @@
 # Set by default.nix: $action (diff, save or restore). The repo is $NH_FLAKE, default
 # ~/nixos-config.
 repo="${NH_FLAKE:-$HOME/nixos-config}"
-list="${XDG_CONFIG_HOME:-$HOME/.config}/rem/sync-files"
+config_home="${XDG_CONFIG_HOME:-$HOME/.config}"
+list="$config_home/rem/sync-files"
 [ $# = 0 ] || { echo "Usage: rem-sync-$action" >&2 && exit 2; }
 [ -r "$list" ] || { echo "rem-sync-$action: $list is missing; run 'rem-switch home'" >&2 && exit 1; }
 
@@ -36,7 +37,7 @@ replace() {
 status=0
 while IFS=$'\t' read -r rel default; do
   [ -n "$rel" ] || continue
-  live="$HOME/.config/$rel"
+  live="$config_home/$rel"
   copy="$repo/user/config/$rel"
   # The saved copy: the user's, else rem's default.
   if [ -e "$copy" ]; then

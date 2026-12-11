@@ -6,15 +6,10 @@
   lib,
   pkgs,
   remInputs,
-  osConfig ? null,
+  osConfig,
   ...
 }:
 
-# Every home/ module reads the host's system config. lib.mkFlake passes it, and Home Manager
-# inside NixOS (the test VM's vmVariant) sets it by itself.
-assert lib.assertMsg (osConfig != null) ''
-  rem's Home Manager modules need the host's NixOS config as the `osConfig` argument: build the
-  user's repo with rem.lib.mkFlake, or pass it in extraSpecialArgs.'';
 {
   imports = [
     ./lib.nix
@@ -25,6 +20,13 @@ assert lib.assertMsg (osConfig != null) ''
     ./agents.nix
     ./agent-sandbox.nix
   ];
+
+  # Every home/ module reads the host's system config. lib.mkFlake passes it, and Home Manager
+  # inside NixOS (the test VM's vmVariant) sets it by itself; without it, say so. Over standalone
+  # Home Manager's own default (null, mkOptionDefault); a top-level assert would recurse.
+  _module.args.osConfig = lib.mkDefault (throw ''
+    rem's Home Manager modules need the host's NixOS config as the `osConfig` argument: build the
+    user's repo with rem.lib.mkFlake, or pass it in extraSpecialArgs.'');
 
   # Only light derivations are forced from home/ (no Qt, Hyprland or Quickshell evaluated).
   _module.args.ownPkgs = import ../pkgs {

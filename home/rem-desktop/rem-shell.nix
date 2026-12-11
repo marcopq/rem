@@ -35,7 +35,7 @@
 let
 
   # The plugins linked into ~/.config/omarchy/plugins. An external one is
-  # `ownPkgs.rem-plugins.plugin inputs.<name>` (a flake input with `flake = false`).
+  # `ownPkgs.rem-plugins.plugin remInputs.<name>` (a rem flake input with `flake = false`).
   plugins = lib.attrValues ownPkgs.rem-plugins.plugins;
 
   # The plugins the saved shell.json (the user's copy, else rem's) turns on, where the shell looks

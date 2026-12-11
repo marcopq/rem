@@ -83,8 +83,11 @@ if [ "$old" != "$new" ]; then
   old_omarchy=$(omarchy_path "$old")
   new_omarchy=$(omarchy_path "$new")
   if [ "$old_omarchy" != "$new_omarchy" ]; then
-    merge_omarchy "$old_omarchy" "$new_omarchy" ||
-      echo ">>> The merge into home/config/ needs attention (see above); review it with 'git diff'."
+    if ! merge_omarchy "$old_omarchy" "$new_omarchy"; then
+      echo ">>> The merge into home/config/ needs attention (see above): fix it, review it with"
+      echo ">>> 'git diff', then run 'REM_REPO=$PWD rem-build'."
+      exit 1
+    fi
   fi
 fi
 

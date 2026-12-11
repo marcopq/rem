@@ -8,7 +8,8 @@
 # pull.
 behind() {
   local n
-  if [ -d "$2" ] && [ -e "$1/.git" ] && git -C "$1" fetch --quiet origin; then
+  if [ -d "$2" ] && [ -e "$1/.git" ] && git -C "$1" fetch --quiet origin &&
+    git -C "$1" rev-parse --verify --quiet origin/main >/dev/null; then
     n=$(git -C "$1" rev-list --count HEAD..origin/main)
     if [ "$n" != 0 ]; then
       echo ">>> Note: the user's main in $1 has $n new commit(s); run 'git pull --rebase' there."
@@ -24,6 +25,6 @@ if [ ${#override[@]} != 0 ]; then
 fi
 echo ">>> nix fmt" && nix fmt
 echo ">>> nix flake check" && nix flake check "${override[@]}"
-echo ">>> nh os build" && nh os build "${override[@]}"
 # Named explicitly: the hostname inside the sandbox may differ.
+echo ">>> nh os build" && nh os build -H "$hostName" "${override[@]}"
 echo ">>> nh home build" && nh home build -c "$user@$hostName" "${override[@]}"

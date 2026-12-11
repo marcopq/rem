@@ -38,7 +38,7 @@ let
       ];
     };
 
-  # Standalone Home Manager (`nh home switch`, no root): only what should update without a
+  # Standalone Home Manager (`rem-switch home`, no root): only what should update without a
   # password. It gets the host's system config as `osConfig`, so home/ follows the system's
   # switches (rem.<module>.enable) as when Home Manager runs inside NixOS.
   mkHome =

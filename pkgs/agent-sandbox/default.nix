@@ -138,6 +138,7 @@ let
       systemd
       nix
       libnotify
+      jq
     ];
     vars = {
       inherit hostName user agentHomeInBuild;
@@ -174,7 +175,7 @@ let
           git
           coreutils
         ];
-        vars = { inherit applyUnitPath; };
+        vars = { inherit applyUnitPath hostRemInside; };
       })
       seed
       screenshot
