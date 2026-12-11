@@ -36,7 +36,9 @@ let
             (
               builtins.path {
                 inherit path;
-                name = builtins.unsafeDiscardStringContext (baseNameOf path);
+                # Only the store copy's name: characters a store path can't hold (a space, @) become
+                # "-"; the file keeps its own name under ~/.config.
+                name = lib.strings.sanitizeDerivationName (baseNameOf path);
               }
             )
         ) (lib.filesystem.listFilesRecursive dir)

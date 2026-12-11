@@ -24,7 +24,7 @@ let
       if [ ! -e ${dest} ] || ${isStoreLink dest}; then
         run mkdir -p "$(dirname ${dest})"
         run rm -f ${dest}
-        run install -m${mode} ${source} ${dest}
+        run install -m${mode} ${lib.escapeShellArg source} ${dest}
         ${onSeed}
       fi
     '';
