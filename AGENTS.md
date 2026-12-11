@@ -17,8 +17,9 @@ This repo is rem, the distro. The user's own settings and machines live in their
   published rem: rebase the branch when rem's CI published a newer lock. Run these yourself;
   never ask the user to run them.
 - Publishing is commit, `git pull --rebase` (rem's CI commits `flake.lock` daily) and push rem,
-  then `rem-update` in the user's repo (it commits the new `flake.lock`). A change that also needs
-  the user's repo is two commits, rem first: the user's repo never points at an unpublished rem.
+  then `rem-update` in the user's repo (it applies and commits the new `flake.lock`). A change
+  that also needs the user's repo is two commits, rem first: the user's repo never points at an
+  unpublished rem.
 - Files the desktop rewrites itself (Omarchy's panels and menus) are only seeded with
   `remLib.seedFile` (copied once when missing), so the user's changes survive a
   rebuild. Never link them from the store.

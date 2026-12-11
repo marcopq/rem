@@ -1,22 +1,80 @@
 # rem-update: update the user's repo to the latest published rem (and its other inputs), show what
-# rem changed in the defaults of the desktop files the user keeps own copies of, build, and commit
-# flake.lock.
+# rem changed in the defaults of the desktop files the user keeps own copies of, build, apply and
+# commit flake.lock.
 # Usage: rem-update
-# Never changes the user's copies (user/config/). Applies nothing: once it succeeds, `rem-switch`
-# applies the update. The repo is $NH_FLAKE, default ~/nixos-config.
+# Applies with rem-switch (the system asks for the password, then the home config). If the build
+# fails, or it stops before the system is applied (password cancelled, Ctrl-C, the window closed),
+# flake.lock is put back. Never changes the user's copies (user/config/). The repo is $NH_FLAKE,
+# default ~/nixos-config. Set by default.nix: $hostName.
+if [ $# != 0 ]; then
+  echo "Usage: rem-update" >&2
+  exit 2
+fi
 cd "${NH_FLAKE:-$HOME/nixos-config}"
 if ! git diff --quiet HEAD -- flake.lock; then
   echo "rem-update: flake.lock has uncommitted changes; commit or drop them first." >&2
   exit 1
 fi
 
+# Another machine may have published a newer flake.lock: updating here too would make the two
+# conflict (rem#13).
+if upstream=$(git rev-parse --abbrev-ref --symbolic-full-name '@{upstream}' 2>/dev/null); then
+  git fetch --quiet || { echo "rem-update: could not fetch $upstream." >&2 && exit 1; }
+  behind=$(git rev-list --count "HEAD..$upstream")
+  if [ "$behind" != 0 ]; then
+    echo "rem-update: $upstream has $behind commit(s) this repo lacks (another machine?);" \
+      "run 'git pull' in $PWD first." >&2
+    exit 1
+  fi
+fi
+
 rem_path() {
   nix eval --raw --impure --expr "(builtins.getFlake \"git+file://$PWD\").inputs.rem.outPath"
 }
 
+# From here on, a failure or interruption puts flake.lock back, unless the new system already runs:
+# then the lock that built it is kept and committed.
+saved=$(mktemp)
+cp flake.lock "$saved"
+system=$(readlink -f /run/current-system)
+applied=0
+commit() {
+  local rev
+  git diff --quiet HEAD -- flake.lock && return 0
+  rev=$(jq -r '.nodes.rem.locked.rev // "" | .[:7]' flake.lock)
+  git commit --quiet -m "Update rem${rev:+ to $rev}" -- flake.lock
+  echo ">>> Committed flake.lock${rev:+ (rem $rev)}."
+}
+restore() {
+  if [ "$applied" = 0 ]; then
+    if [ "$(readlink -f /run/current-system)" != "$system" ]; then
+      commit
+      echo "rem-update: the system was updated but the home config was not; run rem-switch-home." >&2
+    elif ! cmp -s "$saved" flake.lock; then
+      cp --remove-destination "$saved" flake.lock && echo "rem-update: flake.lock put back as it was" >&2
+    fi
+  fi
+  rm -f "$saved"
+}
+trap restore EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+trap 'exit 129' HUP
+
 old=$(rem_path)
 echo ">>> nix flake update" && nix flake update
 new=$(rem_path)
+
+if cmp -s "$saved" flake.lock; then
+  # Nothing new; still apply when the system does not run this repo yet (a pulled lock).
+  toplevel=$(nix eval --raw ".#nixosConfigurations.$hostName.config.system.build.toplevel.outPath")
+  if [ "$toplevel" = "$system" ]; then
+    applied=1
+    echo ">>> Already up to date."
+    exit 0
+  fi
+  echo ">>> Nothing new, but the system does not run this repo yet: applying it."
+fi
 
 if [ "$old" != "$new" ] && [ -d user/config ]; then
   changed=0
@@ -38,11 +96,9 @@ if [ "$old" != "$new" ] && [ -d user/config ]; then
   fi
 fi
 
-# The published rem it is about to commit, not the ~/rem checkout.
+# The published rem it is about to commit, never a checkout named in the environment. Built first,
+# so a failing build stops before the password prompt.
 REM_REPO="" rem-build
-
-if ! git diff --quiet HEAD -- flake.lock; then
-  rev=$(jq -r '.nodes.rem.locked.rev // "" | .[:7]' flake.lock)
-  git commit --quiet -m "Update rem${rev:+ to $rev}" -- flake.lock
-  echo ">>> Committed flake.lock${rev:+ (rem $rev)}."
-fi
+REM_REPO="" rem-switch
+commit
+applied=1
