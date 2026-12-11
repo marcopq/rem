@@ -1,6 +1,7 @@
-# The flake: every host's NixOS and Home Manager configs, the formatter and the checks.
+# rem, the distro: its NixOS and Home Manager modules, `lib.mkFlake` (which builds a user's repo
+# into hosts) and the template of a user's repo, plus the formatter and the checks.
 {
-  description = "NixOS configuration (Hyprland + Omarchy's shell + standalone Home Manager)";
+  description = "rem: NixOS with Hyprland and Omarchy's shell";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
@@ -10,7 +11,7 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    # Declarative partitioning (only used when installing a host).
+    # Declarative partitioning: every host gets disko's module (a host's disko.nix uses it).
     disko = {
       url = "github:nix-community/disko/latest";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -48,95 +49,85 @@
     {
       self,
       nixpkgs,
-      home-manager,
       ...
     }@inputs:
     let
+      inherit (nixpkgs) lib;
       pkgs = nixpkgs.legacyPackages.x86_64-linux;
-      hosts = [
-        "nixos-vm"
-        "desktop"
-      ];
 
-      # Each host is ./os (the distro), ./user/os.nix (the user's own settings) and
-      # ./hosts/<hostName> (the host's differences).
-      # The output name equals the hostname, so `nixos-rebuild switch --flake .` selects it automatically.
-      mkHost =
-        hostName:
-        nixpkgs.lib.nixosSystem {
-          specialArgs = { inherit inputs; };
-          modules = [
-            ./os
-            ./user/os.nix
-            ./hosts/${hostName}
-            { networking.hostName = hostName; }
-          ];
-        };
+      # The template user repo, built as a user's flake would build it (its rem is this one).
+      template = self.lib.mkFlake {
+        inputs.rem = self;
+        root = ./template;
+      };
 
-      # Standalone Home Manager for marco (`nh home switch`, no root): only what should update
-      # without a password. ./home is the distro's, ./user/home.nix the user's own settings and
-      # ./hosts/<hostName>/home.nix each host's differences.
-      # The output name is user@hostname, so `nh home switch` selects it automatically.
-      mkHome =
-        hostName:
-        home-manager.lib.homeManagerConfiguration {
-          pkgs = import nixpkgs {
-            system = "x86_64-linux";
-            config.allowUnfree = true;
-          };
-          extraSpecialArgs = {
-            inherit inputs hostName;
-            # The host's system config: home/ modules follow its switches (rem.<module>.enable),
-            # as when Home Manager runs inside NixOS.
-            osConfig = self.nixosConfigurations.${hostName}.config;
-          };
-          modules = [
-            ./home
-            ./user/home.nix
-            ./hosts/${hostName}/home.nix
-          ];
-        };
-
-      # The flake's own packages, for the checks below (no host-specific package is used there).
+      # rem's own packages, for the checks below (no host-specific package is used there).
       ownPkgs = import ./pkgs {
         inherit pkgs inputs;
         hostName = "check";
+        user = "check";
       };
     in
     {
-      nixosConfigurations = nixpkgs.lib.genAttrs hosts mkHost;
+      # The distro's system modules, for every host. rem's own flake inputs reach them as the
+      # `remInputs` module argument, whatever the user's flake calls its inputs.
+      nixosModules.default = {
+        imports = [
+          ./os
+          inputs.disko.nixosModules.disko
+        ];
+        _module.args.remInputs = inputs;
+      };
 
-      homeConfigurations = nixpkgs.lib.listToAttrs (
-        map (hostName: nixpkgs.lib.nameValuePair "marco@${hostName}" (mkHome hostName)) hosts
-      );
+      # The distro's Home Manager modules. They need the host's system config as `osConfig`.
+      homeModules.default = {
+        imports = [
+          ./home
+          inputs.nix-index-database.homeModules.nix-index
+        ];
+        _module.args.remInputs = inputs;
+      };
+
+      # A user's repo is `outputs = inputs: inputs.rem.lib.mkFlake { inherit inputs; };`.
+      lib.mkFlake = import ./lib/mkFlake.nix inputs;
+
+      # `nix flake init -t <rem>`: a new user's repo.
+      templates.default = {
+        path = ./template;
+        description = "A user's repo on top of rem: user/, user/config/ and hosts/";
+      };
 
       # `nix fmt` formats every .nix file in the repo with the official formatter (nixfmt via treefmt).
       formatter.x86_64-linux = pkgs.nixfmt-tree;
 
-      # `nix flake check` fails if any .nix file is not formatted (besides evaluating every host).
       checks.x86_64-linux = {
+        # `nix flake check` fails if any .nix file is not formatted.
         formatting = pkgs.runCommand "check-formatting" { nativeBuildInputs = [ pkgs.nixfmt-tree ]; } ''
           cp -r ${self} src && chmod -R u+w src && cd src
           treefmt --ci --no-cache
           touch $out
         '';
 
-        # `nix flake check` evaluates every NixOS host but not homeConfigurations: evaluate (not
-        # build) each one's activation package, so a broken home/ fails here too.
-        home-eval = pkgs.writeText "home-eval" (
-          nixpkgs.lib.concatMapAttrsStringSep "\n" (
-            name: home: "${name} ${builtins.unsafeDiscardStringContext home.activationPackage.drvPath}"
-          ) self.homeConfigurations
+        # The template's hosts, evaluated (not built): system and Home Manager. rem has no hosts
+        # of its own, so this is what checks that the modules evaluate.
+        template-eval = pkgs.writeText "template-eval" (
+          lib.concatLines (
+            lib.mapAttrsToList (
+              name: host:
+              "${name} ${builtins.unsafeDiscardStringContext host.config.system.build.toplevel.drvPath}"
+            ) template.nixosConfigurations
+            ++ lib.mapAttrsToList (
+              name: home: "${name} ${builtins.unsafeDiscardStringContext home.activationPackage.drvPath}"
+            ) template.homeConfigurations
+          )
         );
       }
       # Each of rem's shell plugins, validated (pkgs/rem-plugins).
-      // nixpkgs.lib.mapAttrs' (
-        id: drv: nixpkgs.lib.nameValuePair "rem-plugin-${id}" drv
-      ) ownPkgs.rem-plugins.plugins
+      // lib.mapAttrs' (id: drv: lib.nameValuePair "rem-plugin-${id}" drv) ownPkgs.rem-plugins.plugins
       # Each package's own tests (pkgs/<name>/tests, its `passthru.tests`), under its name.
-      // nixpkgs.lib.concatMapAttrs (
+      // lib.concatMapAttrs (
         name: pkg:
-        nixpkgs.lib.optionalAttrs (builtins.pathExists ./pkgs/${name}/tests/default.nix) {
+        lib.optionalAttrs (builtins.pathExists ./pkgs/${name}/tests/default.nix) {
           ${name} = pkg.tests;
         }
       ) ownPkgs;

@@ -5,7 +5,7 @@
   config,
   lib,
   pkgs,
-  inputs,
+  remInputs,
   osConfig,
   ownPkgs,
   remLib,
@@ -20,7 +20,7 @@ let
   # Omarchy's skill for writing shell plugins (pkgs/rem-plugins), from its light source.
   makePluginSkill = "${ownPkgs.omarchySrc}/default/agents/skills/omarchy-make-plugin";
 
-  agents = inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system};
+  agents = remInputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system};
 
   # Shared Antigravity defaults for standalone `agy` on the host and inside the agent sandbox.
   # T3 Code overwrites its own profile settings.json, so T3 gets these guards via

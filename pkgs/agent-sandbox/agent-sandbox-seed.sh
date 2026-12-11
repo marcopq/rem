@@ -1,9 +1,10 @@
 # agent-sandbox-seed: inside the sandbox, before the agents start: apply the host's Claude and
 # Antigravity preferences (keeping keys changed inside), install the sandbox instructions for
-# Claude and Gemini, and clone the user's repo the first time. Then run the command.
+# Claude and Gemini, and clone the user's repos the first time (their config and, if they have
+# one, the rem checkout). Then run the command.
 # Usage: agent-sandbox-seed <command> [args...]
 # The files come from the sandbox's config ($AGENT_SANDBOX_CONFIG, .seed); set by default.nix:
-# $hostRepoInside.
+# $hostRepoInside, $hostRemInside.
 
 config=${AGENT_SANDBOX_CONFIG:?agent-sandbox-seed: run it inside agent-sandbox}
 seed() { jq -r ".seed.$1" "$config"; }
@@ -39,6 +40,9 @@ chmod 600 "$agy"
 # --no-hardlinks: hard-linked objects would let the clone write into the user's repo.
 if [ ! -e "$HOME/nixos-config/.git" ]; then
   git clone --quiet --no-hardlinks "$hostRepoInside" "$HOME/nixos-config"
+fi
+if [ -d "$hostRemInside" ] && [ ! -e "$HOME/rem/.git" ]; then
+  git clone --quiet --no-hardlinks "$hostRemInside" "$HOME/rem"
 fi
 exec {lock}>&-
 exec "$@"

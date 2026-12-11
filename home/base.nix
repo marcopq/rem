@@ -1,16 +1,9 @@
-# Home Manager basics on every host: the rem-* commands, default apps, fish, nix-index. Who the
-# user is and their browser are the user's own (user/home.nix).
-{
-  inputs,
-  ownPkgs,
-  ...
-}:
+# Home Manager basics on every host: the rem-* commands, default apps, fish, nix-index (its module
+# comes with rem's homeModules.default). Who the user is and their browser are the user's own
+# (user/home.nix).
+{ ownPkgs, ... }:
 
 {
-  imports = [
-    inputs.nix-index-database.homeModules.nix-index
-  ];
-
   home.packages = [
     # The user's own commands (rem-*, pkgs/rem-cli).
     ownPkgs.rem-cli

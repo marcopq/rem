@@ -1,12 +1,12 @@
-# The system every host shares: imports the os/ modules (those that can be turned off have a
-# switch, rem.<module>.enable; keyd, for now, only the host that uses it), declares rem.user and defines `ownPkgs` (the flake's own packages,
-# ../pkgs) once for every os/ module.
-# hosts/<host>/default.nix adds only what differs. Added to every host by mkHost in flake.nix.
+# The system every host shares: imports every os/ module (those that can be turned off have a
+# switch, rem.<module>.enable), declares rem.user and defines `ownPkgs` (rem's own packages,
+# ../pkgs) once for every os/ module. rem's nixosModules.default, added to every host by
+# lib.mkFlake; a user's user/os.nix and hosts/<host>/ add only what differs.
 {
   config,
   lib,
   pkgs,
-  inputs,
+  remInputs,
   ...
 }:
 
@@ -31,7 +31,9 @@
   };
 
   config._module.args.ownPkgs = import ../pkgs {
-    inherit pkgs inputs;
+    inherit pkgs;
+    inputs = remInputs;
     inherit (config.networking) hostName;
+    inherit (config.rem) user;
   };
 }

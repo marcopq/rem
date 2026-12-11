@@ -3,19 +3,20 @@
 # (no_new_privs), filtered D-Bus and Wayland, read-only hyprctl. Builds go through the shared
 # nix-daemon.
 #
-# ~/nixos-config inside is the agent's own clone (in its private $HOME); the user's repo is
-# mounted read-only as its `origin`. Nothing on the host ever runs in a tree the agent can write.
+# ~/nixos-config and ~/rem inside are the agent's own clones (in its private $HOME) of the user's
+# config and of their rem checkout; the user's repos are mounted read-only as their `origin`.
+# Nothing on the host ever runs in a tree the agent can write.
 #
 # T3 connects to 127.0.0.1:3774 (socket activation): the first connection starts the T3 server
 # inside the sandbox, and it stops 10 minutes after the last connection closes.
 # Pair the T3 app once with `t3 pair` run inside the sandbox (port 3775 -> 3774 in the link).
 #
-# Applying a config change: `rem-apply` (inside) starts the user service of the same name. On the
-# host it copies the agent's last commit into the user's repo as branch `agente` (git bundle),
-# builds exactly that commit (system and Home Manager) in a minimal sandbox and asks the user in an
-# Omarchy notification (review in Zed with a summary of installed programs, apply, cancel).
-# Applying a system change needs the password (Omarchy's polkit prompt), a Home Manager change does
-# not; afterwards `main` fast-forwards to `agente`.
+# Applying a change: `rem-apply` (inside) starts the user service of the same name. On the host it
+# copies the agent's last commits into the user's repos as branch `agente` (git bundle), builds
+# exactly those commits (system and Home Manager, the config with that rem) in a minimal sandbox and
+# asks the user in an Omarchy notification (review in Zed with a summary of installed programs,
+# apply, cancel). Applying a system change needs the password (Omarchy's polkit prompt), a Home
+# Manager change does not; afterwards each repo's `main` fast-forwards to its `agente`.
 #
 # The programs are in pkgs/agent-sandbox; this module says what the sandbox allows (a JSON file
 # passed with --config) and runs the services. A Home Manager module, so the sandbox and its T3 and
@@ -35,7 +36,8 @@ let
   cfg = config.rem.agents.sandbox;
   serverPort = 3775; # inside, behind the socket on 3774
   inherit (ownPkgs) agent-sandbox rem-cli;
-  hostRepoInside = rem-cli.hostRepoInside; # the user's repo, read-only, inside the sandbox
+  # The user's config and rem checkout, read-only, inside the sandbox.
+  inherit (rem-cli) hostRepoInside hostRemInside;
 
   # hyprctl queries the sandbox may run (read-only ones only: dispatch can run anything on the
   # host); "getoption" allows `getoption <option>`.
@@ -60,15 +62,17 @@ let
     # Sandbox environment (`${cfg.name}`)
 
     You run inside a bubblewrap sandbox on the user's NixOS PC `${osConfig.networking.hostName}`. What it allows is in
-    `~/nixos-config/home/agent-sandbox.nix`, its programs in `~/nixos-config/pkgs/agent-sandbox/`.
+    `~/rem/home/agent-sandbox.nix`, its programs in `~/rem/pkgs/agent-sandbox/`.
 
-    - `$HOME` is private. `~/nixos-config` is your own clone of the user's config; its `origin` is
-      the user's real repo (read-only, `${hostRepoInside}`).
+    - `$HOME` is private. `~/rem` is your own clone of rem, the distro (its `origin` is the user's
+      checkout, read-only, `${hostRemInside}`), and `~/nixos-config` your own clone of the user's
+      config on top of it (its `origin` is the user's repo, read-only, `${hostRepoInside}`). Each
+      has an `AGENTS.md` with its rules: read the one of the repo you change.
     - The only other real user files are `~/.config` (read-only). The user sends you files as
       attachments in T3; files you leave in your `$HOME` the user can open from the host (tell
       them the path).
-    - There is no root and `$HOME` is private: `sudo`, `nh os switch` and `nh home switch` cannot
-      work here. Don't try them.
+    - There is no root and `$HOME` is private: `sudo`, `rem-switch` and `nh` switches cannot work
+      here. Don't try them.
     - Links you open (`xdg-open`) open in the user's browser outside the sandbox.
     - `screenshot [all|<monitor>]` takes a screenshot of the user's screen and prints where it
       saved it (`~/tmp/…`); the user gets a notification each time. Take one only when you need
@@ -85,11 +89,14 @@ let
 
     ## Changing the NixOS configuration
 
-    Changes in `os/` are applied to the system (root), changes in `home/` with Home Manager.
+    The distro's changes go in `~/rem` (`os/` is applied to the system, with root; `home/` with
+    Home Manager), the user's own settings in `~/nixos-config`. `rem-build` and `rem-apply` always
+    use your `~/rem`, published or not.
 
-    1. Start with `git pull --rebase`, so you work on the user's latest config.
+    1. Start with `git pull --rebase` in each repo you will change, so you work on the user's
+       latest.
     2. Make the change and run `rem-build` (formats, checks and builds the configuration).
-    3. Commit it. `rem-apply` only applies committed changes.
+    3. Commit it, in each repo you changed. `rem-apply` only applies committed changes.
     4. Summarize for the user what changes and why.
     5. Run `rem-apply`. The user reviews the change in a notification (and in Zed if they open
        it), may edit it, and types the password if the system changes (not for `home/`-only
@@ -243,7 +250,7 @@ in
       Unit = {
         Description = "T3 Code server inside the agent sandbox";
         Documentation = [
-          "file://${config.home.homeDirectory}/nixos-config/home/agent-sandbox.nix"
+          "file://${config.home.homeDirectory}/rem/home/agent-sandbox.nix"
         ];
         # Stops together with the proxy, its only user.
         StopWhenUnneeded = true;
