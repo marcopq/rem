@@ -12,50 +12,48 @@
 
 let
   userHome = config.users.users.${config.rem.user}.home;
-  stripTrailing =
-    p:
-    let
-      s = lib.removeSuffix "/" p;
-    in
-    if s == p || s == "" then s else stripTrailing s;
-  normalizePath =
+  canonicalize =
     raw:
     let
-      trimmed = stripTrailing raw;
-      noTilde = lib.removePrefix "~/" trimmed;
+      noTilde = lib.removePrefix "~/" raw;
+      isAbs = lib.hasPrefix "/" noTilde;
+      base = if isAbs then noTilde else "${userHome}/${noTilde}";
+      rawParts = lib.filter (x: x != "" && x != ".") (lib.splitString "/" base);
+      resolved = "/" + lib.concatStringsSep "/" rawParts;
+      relNorm =
+        let
+          parts = lib.filter (x: x != "" && x != ".") (lib.splitString "/" noTilde);
+        in
+        if isAbs then "/" + lib.concatStringsSep "/" parts else lib.concatStringsSep "/" parts;
     in
-    lib.removePrefix "./" noTilde;
-  resolvePath =
-    raw:
-    let
-      norm = normalizePath raw;
-    in
-    if lib.hasPrefix "/" norm then norm else "${userHome}/${norm}";
+    {
+      inherit resolved relNorm rawParts;
+    };
+  isPrefixOrEqual = a: b: a == b || lib.hasPrefix "${a}/" b;
+  sandboxDir = "${userHome}/.local/share/agent-sandbox";
+  cacheDir = "${userHome}/.cache";
   validatePath =
     name: raw:
     let
-      norm = normalizePath raw;
-      resolved = resolvePath raw;
-      parts = lib.filter (x: x != "") (lib.splitString "/" resolved);
-      badChars = builtins.match ".*[[:space:]?#%[:cntrl:]].*" raw != null;
-      isAncestorOfHome = lib.hasPrefix "${resolved}/" "${userHome}/";
-      inSandboxHome =
-        resolved == "${userHome}/.local/share/agent-sandbox"
-        || lib.hasPrefix "${userHome}/.local/share/agent-sandbox/" resolved;
+      c = canonicalize raw;
+      allowedChars = builtins.match "[A-Za-z0-9._/~+-]+" raw != null;
+      hasDotDot = builtins.elem ".." c.rawParts;
+      badTarget =
+        c.resolved == "/"
+        || isPrefixOrEqual c.resolved userHome
+        || isPrefixOrEqual sandboxDir c.resolved
+        || isPrefixOrEqual c.resolved sandboxDir
+        || isPrefixOrEqual cacheDir c.resolved;
     in
     {
-      assertion =
-        norm != ""
-        && norm != "~"
-        && norm != "."
-        && !badChars
-        && !(builtins.elem ".." parts)
-        && resolved != "/"
-        && resolved != userHome
-        && !isAncestorOfHome
-        && !inSandboxHome;
-      message = "rem.paths.${name} (${raw}) must be a valid subdirectory path (not /, $HOME, an ancestor of $HOME, inside agent-sandbox, or containing .., whitespace, or URI characters).";
+      assertion = raw != "" && raw != "~" && allowedChars && !hasDotDot && c.relNorm != "" && !badTarget;
+      message = "rem.paths.${name} (${raw}) must be a valid subdirectory path (not /, $HOME, an ancestor of $HOME or agent-sandbox, inside agent-sandbox or ~/.cache, or containing .. or unsafe characters).";
     };
+  userCfgCanon = canonicalize config.rem.paths.userConfig;
+  remCanon = canonicalize config.rem.paths.rem;
+  pathsOverlap =
+    isPrefixOrEqual userCfgCanon.resolved remCanon.resolved
+    || isPrefixOrEqual remCanon.resolved userCfgCanon.resolved;
 in
 {
   imports = [
@@ -93,21 +91,38 @@ in
         type = lib.types.attrsOf lib.types.str;
         internal = true;
         readOnly = true;
-        default = {
-          userConfig = resolvePath config.rem.paths.userConfig;
-          rem = resolvePath config.rem.paths.rem;
-          userConfigNorm = normalizePath config.rem.paths.userConfig;
-          remNorm = normalizePath config.rem.paths.rem;
-        };
+      };
+      assertions = lib.mkOption {
+        type = lib.types.listOf (lib.types.attrsOf lib.types.anything);
+        internal = true;
+        readOnly = true;
       };
     };
   };
 
   config = {
-    assertions = [
+    rem.paths.resolved = {
+      userConfig = userCfgCanon.resolved;
+      rem = remCanon.resolved;
+      userConfigNorm = userCfgCanon.relNorm;
+      remNorm = remCanon.relNorm;
+    };
+
+    rem.paths.assertions = [
       (validatePath "userConfig" config.rem.paths.userConfig)
       (validatePath "rem" config.rem.paths.rem)
+      {
+        assertion = !pathsOverlap;
+        message = "rem.paths.userConfig (${userCfgCanon.resolved}) and rem.paths.rem (${remCanon.resolved}) must not be equal or nested inside each other.";
+      }
     ];
+
+    assertions = config.rem.paths.assertions;
+
+    warnings =
+      lib.optional
+        (config.programs.nh.flake != null && toString config.programs.nh.flake != userCfgCanon.resolved)
+        "programs.nh.flake (${toString config.programs.nh.flake}) differs from rem.paths.userConfig (${userCfgCanon.resolved}); remove programs.nh.flake or align them.";
 
     _module.args.ownPkgs = import ../pkgs {
       inherit pkgs;

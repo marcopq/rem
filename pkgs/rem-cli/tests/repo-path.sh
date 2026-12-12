@@ -22,7 +22,22 @@ check() {
 check "nixos-config" "" "/home/alice/nixos-config"
 check "repos/nixos-config" "" "/home/alice/repos/nixos-config"
 check "repos/nixos-config/" "" "/home/alice/repos/nixos-config"
+check "repos/nixos-config///" "" "/home/alice/repos/nixos-config"
 check "~/repos/nixos-config" "" "/home/alice/repos/nixos-config"
 check "~/repos/nixos-config/" "" "/home/alice/repos/nixos-config"
 check "/srv/nixos-config/" "" "/srv/nixos-config"
 check "repos/nixos-config" "/override/repo" "/override/repo"
+
+# Empty NH_FLAKE falls back to defaultRepo (same as unset).
+got=$(
+  HOME=/home/alice
+  export NH_FLAKE=""
+  defaultRepo="repos/nixos-config"
+  # shellcheck disable=SC1090
+  source "$repoPathLib"
+  printf '%s' "$repo"
+)
+if [ "$got" != "/home/alice/repos/nixos-config" ]; then
+  echo "empty NH_FLAKE: got '$got', expected '/home/alice/repos/nixos-config'" >&2
+  exit 1
+fi

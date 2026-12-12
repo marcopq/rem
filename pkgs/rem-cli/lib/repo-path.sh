@@ -4,5 +4,7 @@ case "$defaultRepo" in
   \~/*) default_repo=$HOME/${defaultRepo#\~/} ;;
   *) default_repo=$HOME/$defaultRepo ;;
 esac
-default_repo=${default_repo%/}
+while [ "$default_repo" != "/" ] && [ "${default_repo%/}" != "$default_repo" ]; do
+  default_repo=${default_repo%/}
+done
 repo=${NH_FLAKE:-$default_repo}

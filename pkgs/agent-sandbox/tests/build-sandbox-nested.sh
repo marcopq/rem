@@ -34,3 +34,11 @@ if "$agentSandboxNested" --build "$cat" "$agentRepoInBuild/file" 2>/dev/null; th
   echo "the agent's symlink reached ~/repos/secret" >&2
   exit 1
 fi
+
+# Runtime guard rejects a hostRepo symlink pointing into the sandbox home.
+rm -rf "$HOME/repos/nixos-config"
+ln -s "$agent_home" "$HOME/repos/nixos-config"
+if "$agentSandboxNested" --build "$(type -P true)" 2>/dev/null; then
+  echo "runtime guard accepted hostRepo symlink pointing into sandbox home" >&2
+  exit 1
+fi

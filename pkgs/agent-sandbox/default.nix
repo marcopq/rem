@@ -62,6 +62,7 @@ let
       name,
       deps,
       vars ? { },
+      hostRepos ? false,
       excludeShellChecks ? [ ],
     }:
     writeShellApplication {
@@ -69,6 +70,7 @@ let
       runtimeInputs = deps;
       text =
         lib.concatLines (lib.mapAttrsToList (n: v: "${n}=${lib.escapeShellArg v}") vars)
+        + lib.optionalString hostRepos (builtins.readFile ./lib/host-repos.sh)
         + builtins.readFile ./${name}.sh;
     };
   # E501: comments and docs use the repo's 100-column lines.
@@ -107,6 +109,7 @@ let
     }:
     script {
       name = "agent-sandbox";
+      hostRepos = true;
       deps = [
         bubblewrap
         xdg-dbus-proxy
@@ -146,6 +149,7 @@ let
 
   applyUi = script {
     name = "rem-apply-ui";
+    hostRepos = true;
     deps = [
       git
       coreutils

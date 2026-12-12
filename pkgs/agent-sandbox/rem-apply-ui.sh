@@ -35,23 +35,15 @@ busy() { body=$1 notify --urgency=low; }
 zed() { systemd-run --user --scope --collect --quiet "$zeditor" "$@" >/dev/null 2>&1 || true; }
 # Text from the agent's commits and the build: no control characters (terminal escapes).
 clean() { LC_ALL=C tr -d '\000-\010\013-\037\177'; }
-# The repos on the host, resolved from $hostRepo and $hostRem (relative to $HOME, or absolute).
-resolve_host() {
-  local p=$1
-  case "$p" in
-    /*) ;;
-    \~/*) p=$HOME/${p#\~/} ;;
-    *) p=$HOME/$p ;;
-  esac
-  while [ "$p" != "/" ] && [ "${p%/}" != "$p" ]; do p=${p%/}; done
-  printf '%s\n' "$p"
-}
-host_repo=$(resolve_host "$hostRepo")
-host_rem=$(resolve_host "$hostRem")
+# $host_repo and $host_rem are resolved and validated by lib/host-repos.sh.
 repo_path() {
   case "$1" in
     nixos-config) printf '%s\n' "$host_repo" ;;
     rem) printf '%s\n' "$host_rem" ;;
+    *)
+      echo "rem-apply-ui: unknown repo '$1'" >&2
+      exit 1
+      ;;
   esac
 }
 
@@ -63,7 +55,10 @@ fi
 # A run that doesn't apply leaves no `agente` branch behind (the agent could fetch it).
 drop_branch() {
   local r
-  for r in "${repos[@]}"; do git -C "$(repo_path "$r")" update-ref -d refs/heads/agente 2>/dev/null || true; done
+  for r in "${repos[@]}"; do
+    [ -e "$(repo_path "$r")/.git" ] || continue
+    git -C "$(repo_path "$r")" update-ref -d refs/heads/agente 2>/dev/null || true
+  done
 }
 fail() {
   drop_branch
@@ -188,6 +183,8 @@ summary() {
   body="Sistema: $system. Apps: $apps."
   [ -z "$1" ] || body="$1 $body"
 }
+
+[ -e "$host_repo/.git" ] || fail "El repo de configuración no existe en $host_repo."
 
 for r in "${repos[@]}"; do
   # Bring the agent's last commit into the user's repo (data only, through a bundle).

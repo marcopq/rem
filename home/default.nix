@@ -29,6 +29,10 @@
     rem's Home Manager modules need the host's NixOS config as the `osConfig` argument: build the
     user's repo with rem.lib.mkFlake, or pass it in extraSpecialArgs.'');
 
+  # Standalone Home Manager does not run NixOS assertions; enforce os/default.nix's rem.paths
+  # assertions here too so `nh home build` / `rem-switch-home` reject unsafe repo paths.
+  assertions = osConfig.rem.paths.assertions;
+
   # Only light derivations are forced from home/ (no Qt, Hyprland or Quickshell evaluated).
   _module.args.ownPkgs = import ../pkgs {
     inherit pkgs;
