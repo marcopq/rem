@@ -16,7 +16,7 @@ nixpkgs_of() {
   "$1" --json 2>/dev/null | jq -r '"\(.nixosVersion // "") \(.nixpkgsRevision // "")"' || echo " "
 }
 # The running system's, the one it boots next and the one this build would use.
-read -r running_version running_rev <<<"$(nixpkgs_of nixos-version)"
+read -r running_version running_rev <<<"$(nixpkgs_of /run/current-system/sw/bin/nixos-version)"
 read -r next_version next_rev <<<"$(nixpkgs_of /nix/var/nix/profiles/system/sw/bin/nixos-version)"
 target=$(nix eval --json "${override[@]}" ".#nixosConfigurations.$hostName.config.system.nixos" \
   --apply 'n: { inherit (n) version; revision = n.revision or null; }' |

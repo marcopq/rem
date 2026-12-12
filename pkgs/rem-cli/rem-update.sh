@@ -4,8 +4,9 @@
 # Usage: rem-update
 # Applies with rem-switch-boot: the new system runs from the next boot (it asks for the password),
 # the home config now. If the build fails, or it stops before the system is set for the next boot
-# (password cancelled, Ctrl-C, the window closed), flake.lock is put back. Never changes the user's copies (user/config/). The repo is $NH_FLAKE,
-# default ~/nixos-config. Set by default.nix: $hostName, $user.
+# (password cancelled, Ctrl-C, the window closed), flake.lock is put back. Never changes the user's
+# copies (user/config/). The repo is $NH_FLAKE, default ~/nixos-config. Set by default.nix:
+# $hostName, $user.
 if [ $# != 0 ]; then
   echo "Usage: rem-update" >&2
   exit 2
@@ -52,10 +53,12 @@ restore() {
   if [ "$applied" = 0 ]; then
     if [ "$(readlink -f "$profile")" != "$system" ]; then
       commit
-      echo "rem-update: the system was set for the next boot but the home config was not applied;" \
-        "run rem-switch-home." >&2
+      # nh sets the profile before the boot entry: rem-switch-boot redoes both and the home config.
+      echo "rem-update: the update stopped after the system was registered; run rem-switch-boot" \
+        "to finish it (the boot entry and the home config)." >&2
     elif ! cmp -s "$saved" flake.lock; then
-      cp --remove-destination "$saved" flake.lock && echo "rem-update: flake.lock put back as it was" >&2
+      cp --remove-destination "$saved" flake.lock &&
+        echo "rem-update: flake.lock put back as it was" >&2
     fi
   fi
   rm -f "$saved"
@@ -79,12 +82,12 @@ if cmp -s "$saved" flake.lock; then
     state=${XDG_STATE_HOME:-$HOME/.local/state}
     if [ "$home" = "$(readlink -f "$state/home-manager/gcroots/current-home" || true)" ]; then
       echo ">>> Already up to date."
-      if [ "$system" != "$(readlink -f /run/current-system)" ]; then
-        echo ">>> Reboot to run the new system."
-      fi
     else
       echo ">>> Nothing new, but the home config does not run this repo yet: applying it."
       REM_REPO="" rem-switch-home
+    fi
+    if [ "$system" != "$(readlink -f /run/current-system)" ]; then
+      echo ">>> Reboot to run the new system."
     fi
     exit 0
   fi

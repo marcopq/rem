@@ -3,8 +3,8 @@
 # reports the Omarchy patches nixarchy added or removed, merges Omarchy's changes into rem's
 # defaults of the desktop's files (home/config/), and builds the user's repo with this checkout.
 # Usage: scripts/bump-upstream.sh
-# Applies nothing: once it succeeds, `REM_REPO=~/rem rem-switch` applies it. Commit flake.lock and home/config/
-# together, so reverting the update reverts them too; users get them with rem-update.
+# Applies nothing. Commit flake.lock and home/config/ together, so reverting the update reverts
+# them too; users get them with rem-update.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 

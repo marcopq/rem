@@ -18,6 +18,9 @@ toplevel="nixosConfigurations.$hostName.config.system.build.toplevel"
 activation="homeConfigurations.\"$user@$hostName\".activationPackage"
 # Home Manager's current generation (the link its activation updates).
 home_current=$HOME/.local/state/home-manager/gcroots/current-home
+# The system the machine boots next: after rem-update (rem-switch-boot) it is newer than the running
+# one until a reboot. Switching to it live would restart services (rem#14), so it is left as it is.
+next_system=/nix/var/nix/profiles/system
 mkdir -p "$state"
 : >"$log"
 
@@ -137,6 +140,9 @@ summary() {
     if [ "$out" = "$(readlink -f /run/current-system)" ]; then
       system="sin cambios"
       echo "Sin cambios."
+    elif [ "$out" = "$(readlink -f "$next_system")" ]; then
+      system="sin cambios (pendiente de reinicio)"
+      echo "Sin cambios: es el sistema del próximo arranque, pendiente de reinicio."
     else
       system="cambia (pide contraseña)"
       changes=$(program_changes /run/current-system/sw "$out/sw" | clean)
@@ -234,7 +240,8 @@ done
 # Only what changed: the system needs the password, Home Manager runs as the user. Its
 # activation keeps this service running (X-RestartIfChanged=false below).
 done_msg="Sin cambios que aplicar."
-if [ "$out" != "$(readlink -f /run/current-system)" ]; then
+if [ "$out" != "$(readlink -f /run/current-system)" ] &&
+  [ "$out" != "$(readlink -f "$next_system")" ]; then
   busy "Aplicando…"
   # The label Omarchy's prompt shows for this command (its next pkexec prompt, within 60 s).
   /run/current-system/sw/bin/omarchy-shell -q omarchy.polkit expect \

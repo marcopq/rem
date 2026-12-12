@@ -11,7 +11,7 @@ if [ -n "${REM_REPO:-}" ]; then
     echo "rem: REM_REPO=$REM_REPO is not a git checkout of rem." >&2
     exit 1
   fi
-  # Absolute for the rem-* this one runs too (rem-switch-home may run rem-switch).
+  # Absolute for the rem-* this one runs too (rem-switch-home may run rem-switch-boot).
   export REM_REPO=$rem_repo
 fi
 cd "$repo"
