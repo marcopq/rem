@@ -7,6 +7,9 @@ This repo is rem, the distro. The user's own settings and machines live in their
 - Before committing or applying, run `REM_REPO=~/rem rem-build`: it formats and checks rem
   (`nix fmt`, `nix flake check`, which also evaluates the template's and `ci/`'s hosts) and
   builds the user's repo with this checkout (`nh os build`, `nh home build`).
+- Test system changes in the VM before applying them to the real host (`REM_REPO=~/rem rem-vm-start`,
+  `REM_REPO=~/rem rem-vm-apply`, `rem-vm-run`, `rem-vm-screenshot`, `rem-vm-stop`; or
+  `REM_REPO=~/rem rem-vm-open` for a window).
 - Before adding or moving a module, read `ARCHITECTURE.md`: what each folder is for and what goes
   in `os/`, `home/`, and in a user's `user/` and `hosts/`.
 - Packages and the user's commands (`rem-*`) are built in `pkgs/`; follow `pkgs/AGENTS.md`.

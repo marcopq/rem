@@ -13,6 +13,9 @@
   git,
   jq,
   nh,
+  openssh,
+  python3,
+  util-linux,
   # This host's name and its user (homeConfigurations."<user>@<hostName>").
   hostName,
   user,
@@ -23,9 +26,13 @@
 }:
 
 let
+  vmPort = "2223";
+  vmMinMemMiB = "8192";
+
   # name: the command is rem-<name>. deps: packages put on its PATH (`nix` is the system's).
   # vars: Nix values the script needs, set as shell variables before its text. repos: starts with
-  # ./lib/repos.sh (in the user's repo; with $REM_REPO's rem checkout when it is set).
+  # ./lib/repos.sh (in the user's repo; with $REM_REPO's rem checkout when it is set). vmLaunch:
+  # appends ./lib/vm-launch.sh (shared by rem-vm-start and rem-vm-open).
   commands = [
     {
       name = "build";
@@ -136,6 +143,71 @@ let
       ];
       vars = { inherit hostName user; };
     }
+    {
+      name = "vm-run";
+      deps = [
+        coreutils
+        openssh
+      ];
+      vars = { inherit vmPort; };
+    }
+    {
+      name = "vm-stop";
+      deps = [
+        coreutils
+        programs.vm-run
+      ];
+    }
+    {
+      name = "vm-start";
+      deps = [
+        coreutils
+        git
+        jq
+        openssh
+        util-linux
+        programs.vm-run
+      ];
+      vars = {
+        inherit hostName vmPort vmMinMemMiB;
+        headless = "1";
+      };
+      repos = true;
+      vmLaunch = true;
+    }
+    {
+      name = "vm-open";
+      deps = [
+        coreutils
+        git
+        jq
+        openssh
+      ];
+      vars = {
+        inherit hostName vmPort vmMinMemMiB;
+        headless = "0";
+      };
+      repos = true;
+      vmLaunch = true;
+    }
+    {
+      name = "vm-apply";
+      deps = [
+        coreutils
+        git
+        jq
+        programs.vm-run
+      ];
+      vars = { inherit hostName; };
+      repos = true;
+    }
+    {
+      name = "vm-screenshot";
+      deps = [
+        coreutils
+        python3
+      ];
+    }
   ];
 
   mkCommand =
@@ -144,6 +216,7 @@ let
       deps,
       vars ? { },
       repos ? false,
+      vmLaunch ? false,
     }:
     writeShellApplication {
       name = "rem-${name}";
@@ -155,7 +228,8 @@ let
           lib.mapAttrsToList (n: v: "${n}='${lib.replaceStrings [ "'" ] [ "'\\''" ] v}'") vars
         )
         + lib.optionalString repos (builtins.readFile ./lib/repos.sh)
-        + builtins.readFile ./rem-${name}.sh;
+        + builtins.readFile ./rem-${name}.sh
+        + lib.optionalString vmLaunch (builtins.readFile ./lib/vm-launch.sh);
     };
   # rem-<name> by name.
   programs = lib.listToAttrs (map (c: lib.nameValuePair c.name (mkCommand c)) commands);

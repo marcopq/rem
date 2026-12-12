@@ -27,6 +27,25 @@ let
   );
   userConfig = root + "/user/config";
 
+  homeModules =
+    hostName:
+    [
+      self.homeModules.default
+      (root + "/user/home.nix")
+      (root + "/hosts/${hostName}/home.nix")
+    ]
+    ++ lib.optional (builtins.pathExists userConfig) { rem.config.userConfig = userConfig; }
+    ++ [
+      # The packages the user installs from the desktop (rem-pkg-add), for every machine and for
+      # this one.
+      {
+        rem.packages.lists = lib.filter builtins.pathExists [
+          (root + "/user/packages.json")
+          (root + "/hosts/${hostName}/packages.json")
+        ];
+      }
+    ];
+
   # The output name equals the hostname, so `nh os switch` selects it automatically.
   mkHost =
     hostName:
@@ -36,7 +55,22 @@ let
         self.nixosModules.default
         (root + "/user/os.nix")
         (root + "/hosts/${hostName}")
-        { networking.hostName = hostName; }
+        {
+          networking.hostName = hostName;
+          # Include the user's Home Manager config inside the VM (on the real host Home Manager
+          # runs standalone via rem-switch-home).
+          virtualisation.vmVariant =
+            { config, ... }:
+            {
+              imports = [ home-manager.nixosModules.home-manager ];
+              home-manager = {
+                useGlobalPkgs = true;
+                useUserPackages = true;
+                extraSpecialArgs = { inherit inputs; };
+                users.${config.rem.user}.imports = homeModules hostName;
+              };
+            };
+        }
       ];
     };
 
@@ -54,22 +88,7 @@ let
         inherit inputs;
         osConfig = nixosConfigurations.${hostName}.config;
       };
-      modules = [
-        self.homeModules.default
-        (root + "/user/home.nix")
-        (root + "/hosts/${hostName}/home.nix")
-      ]
-      ++ lib.optional (builtins.pathExists userConfig) { rem.config.userConfig = userConfig; }
-      ++ [
-        # The packages the user installs from the desktop (rem-pkg-add), for every machine and for
-        # this one.
-        {
-          rem.packages.lists = lib.filter builtins.pathExists [
-            (root + "/user/packages.json")
-            (root + "/hosts/${hostName}/packages.json")
-          ];
-        }
-      ];
+      modules = homeModules hostName;
     };
 
   nixosConfigurations = lib.genAttrs hosts mkHost;

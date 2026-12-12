@@ -23,6 +23,7 @@
     ./ssh.nix
     ./nvidia.nix
     ./agents.nix
+    ./vm.nix
   ];
 
   options.rem.user = lib.mkOption {

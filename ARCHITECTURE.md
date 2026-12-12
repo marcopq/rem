@@ -23,7 +23,7 @@ rem:
 - `template/`: a new user's repo; `nix flake check` evaluates its host.
 - `ci/`: the user's repo rem's CI builds before publishing an update: the template's, with every
   switch on.
-- `scripts/`: rem's own maintenance (`bump-upstream.sh`) and tools for the test VM (`vm/`).
+- `scripts/`: rem's own maintenance (`bump-upstream.sh`).
 
 A user's repo (see `template/`):
 

@@ -104,10 +104,3 @@ From the NixOS minimal ISO, with the user's repo (made from [template/](template
 7. Log in and apply the home config once: `rem-switch-home`.
 8. Log in to GitHub in a terminal inside the desktop session, not over SSH (only there can `gh`
    store the token in the keyring): `gh auth login`.
-
-## Test VM
-
-- `scripts/vm/create-vm.sh` — creates the `nixos-test` VM (`ssh nixos-vm`).
-- `scripts/vm/deploy.sh` — copies the user's repo and this checkout to the VM and applies its host
-  (system and home; the VM needs both).
-- `scripts/vm/{snapshot,screenshot,type,run-in-session}.sh` — utilities.
