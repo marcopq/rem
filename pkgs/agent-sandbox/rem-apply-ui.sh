@@ -1,13 +1,13 @@
 # rem-apply-ui: host side of rem-apply (the rem-apply user service). Copies the agent's last
-# commits into the user's repos as branch `agente` (git bundle): their config (~/nixos-config) and,
-# when the user and the agent both have it, the rem checkout (~/rem). Builds exactly those commits
+# commits into the user's repos as branch `agente` (git bundle): their config ($hostRepo) and,
+# when the user and the agent both have it, the rem checkout ($hostRem). Builds exactly those commits
 # (system and Home Manager: the config with that rem) in a minimal sandbox, asks through Omarchy's
 # notifications (buttons), shows the summary and the changes in Zed, and gets root through pkexec
 # (Omarchy's polkit prompt). Ends with a RESULT= line in the journal, where the client reads it with
 # the rest of the output.
 # Usage: rem-apply-ui
-# Set by default.nix: $hostName, $user, $agentSandbox, $applySwitch, $agentHomeInBuild, $zeditor,
-# $bash.
+# Set by default.nix: $hostName, $user, $hostRepo, $hostRem, $agentSandbox, $applySwitch,
+# $agentHomeInBuild, $zeditor, $bash.
 
 state=$HOME/.local/state/rem-apply
 review=$state/review # the user's review checkouts (a git worktree of each repo, by its name)
@@ -37,11 +37,14 @@ zed() { systemd-run --user --scope --collect --quiet "$zeditor" "$@" >/dev/null 
 clean() { LC_ALL=C tr -d '\000-\010\013-\037\177'; }
 # The repos on the host, resolved from $hostRepo and $hostRem (relative to $HOME, or absolute).
 resolve_host() {
-  case "$1" in
-    /*) printf '%s\n' "$1" ;;
-    ~/*) printf '%s\n' "$HOME/${1#\~/}" ;;
-    *) printf '%s\n' "$HOME/$1" ;;
+  local p=$1
+  case "$p" in
+    /*) ;;
+    \~/*) p=$HOME/${p#\~/} ;;
+    *) p=$HOME/$p ;;
   esac
+  while [ "$p" != "/" ] && [ "${p%/}" != "$p" ]; do p=${p%/}; done
+  printf '%s\n' "$p"
 }
 host_repo=$(resolve_host "$hostRepo")
 host_rem=$(resolve_host "$hostRem")

@@ -100,33 +100,40 @@ let
   screenshotd = python "agent-screenshotd";
   vmd = python "agent-vmd";
 
-  agentSandbox = script {
-    name = "agent-sandbox";
-    deps = [
-      bubblewrap
-      xdg-dbus-proxy
-      coreutils
-      gnused
-      git
-      jq
-      # agent-screenshotd's commands
-      grim
-      libnotify
-    ];
-    vars = {
-      inherit
-        hostRepo
-        hostRem
-        hostRepoInside
-        hostRemInside
-        agentHomeInBuild
-        applyUnitPath
-        ;
-      hyprctlReadonly = lib.getExe hyprctlReadonly;
-      screenshotd = lib.getExe screenshotd;
-      wlSecurityContext = lib.getExe wlSecurityContext;
+  mkAgentSandbox =
+    {
+      repo ? hostRepo,
+      rem ? hostRem,
+    }:
+    script {
+      name = "agent-sandbox";
+      deps = [
+        bubblewrap
+        xdg-dbus-proxy
+        coreutils
+        gnused
+        git
+        jq
+        # agent-screenshotd's commands
+        grim
+        libnotify
+      ];
+      vars = {
+        hostRepo = repo;
+        hostRem = rem;
+        inherit
+          hostRepoInside
+          hostRemInside
+          agentHomeInBuild
+          applyUnitPath
+          ;
+        hyprctlReadonly = lib.getExe hyprctlReadonly;
+        screenshotd = lib.getExe screenshotd;
+        wlSecurityContext = lib.getExe wlSecurityContext;
+      };
     };
-  };
+
+  agentSandbox = mkAgentSandbox { };
 
   applySwitch = script {
     name = "rem-apply-switch";
@@ -229,6 +236,10 @@ let
 
   tests = callPackage ./tests {
     inherit hostRepoInside agentRepoInBuild;
+    agentSandboxNested = lib.getExe (mkAgentSandbox {
+      repo = "repos/nixos-config";
+      rem = "repos/rem";
+    });
     programs = [
       agentSandbox
       screenshotd

@@ -3,7 +3,6 @@
 # packages, ../pkgs) once for every home/ module. rem's homeModules.default, added to every host by
 # lib.mkFlake; a user's user/home.nix and hosts/<host>/home.nix add only what differs.
 {
-  config,
   lib,
   pkgs,
   remInputs,
@@ -36,6 +35,7 @@
     inputs = remInputs;
     inherit (osConfig.networking) hostName;
     inherit (osConfig.rem) user;
-    inherit (config.rem) repo remRepo;
+    repo = osConfig.rem.paths.resolved.userConfigNorm;
+    remRepo = osConfig.rem.paths.resolved.remNorm;
   };
 }

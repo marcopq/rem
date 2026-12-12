@@ -4,21 +4,32 @@
 #   D-Bus calls, hyprctl queries, files for agent-sandbox-seed).
 # --build: minimal sandbox used by rem-apply on the host: no D-Bus, display or GPU, an empty
 #   $HOME (plus a build cache), the user's repo, the rem checkout and the agent's home read-only.
-# Set by default.nix: $hostRepoInside, $hostRemInside, $agentHomeInBuild, $applyUnitPath,
-# $hyprctlReadonly, $screenshotd, $wlSecurityContext.
+# Set by default.nix: $hostRepo, $hostRem, $hostRepoInside, $hostRemInside, $agentHomeInBuild,
+# $applyUnitPath, $hyprctlReadonly, $screenshotd, $wlSecurityContext.
 
 U=$HOME
 R=${XDG_RUNTIME_DIR:?}
 SBX_HOME=$U/.local/share/agent-sandbox/home
 resolve_host() {
-  case "$1" in
-    /*) printf '%s\n' "$1" ;;
-    ~/*) printf '%s\n' "$U/${1#\~/}" ;;
-    *) printf '%s\n' "$U/$1" ;;
+  local p=$1
+  case "$p" in
+    /*) ;;
+    \~/*) p=$U/${p#\~/} ;;
+    *) p=$U/$p ;;
   esac
+  while [ "$p" != "/" ] && [ "${p%/}" != "$p" ]; do p=${p%/}; done
+  printf '%s\n' "$p"
 }
 host_repo=$(resolve_host "$hostRepo")
 host_rem=$(resolve_host "$hostRem")
+for p in "$host_repo" "$host_rem"; do
+  case "$p" in
+    ""|"/"|"$U"|"$SBX_HOME"|"$SBX_HOME"/*)
+      echo "agent-sandbox: refusing unsafe host repo path: $p" >&2
+      exit 1
+      ;;
+  esac
+done
 
 args=(
   --unshare-all --share-net --die-with-parent
@@ -189,6 +200,10 @@ args+=(
   --setenv NIXOS_XDG_OPEN_USE_PORTAL 1
   --setenv NIX_PATH "${NIX_PATH:-nixpkgs=flake:nixpkgs}"
   --setenv NH_FLAKE "$U/nixos-config"
+  # Keep host session-var scripts (fish's hm-session-vars.fish, /etc/set-environment) from
+  # overwriting NH_FLAKE with the host's repo path inside the sandbox.
+  --setenv __HM_SESS_VARS_SOURCED 1
+  --setenv __NIXOS_SET_ENVIRONMENT_DONE 1
   --setenv T3CODE_ENVIRONMENT_LABEL "$(jq -r .label "$config")"
   --setenv TERM "${TERM:-xterm-256color}"
   --chdir "$U"

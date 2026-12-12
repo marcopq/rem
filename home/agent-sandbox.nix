@@ -96,7 +96,7 @@ let
     ## Changing the NixOS configuration
 
     The distro's changes go in `~/rem` (`os/` is applied to the system, with root; `home/` with
-    Home Manager), the user's own settings in `~/nixos-config`. When the user has a `~/rem`
+    Home Manager), the user's own settings in `~/nixos-config`. When the user has a rem
     checkout on the host, `agent-sandbox-seed` exports `REM_REPO=~/rem`, so `rem-build` and
     `rem-vm-apply` automatically build with your `~/rem` (and `rem-apply` applies both repos).
 
@@ -131,7 +131,7 @@ let
       # Before Home Manager's and the system's programs.
       path = map (p: "${p}/bin") [
         agent-sandbox.inside
-        rem-cli # rem-build runs on the host and in the sandbox
+        (rem-cli.override { defaultRepo = "nixos-config"; }) # inside, the clone is always ~/nixos-config
         ownPkgs.t3code
       ];
       mounts = {
@@ -257,7 +257,7 @@ in
       Unit = {
         Description = "T3 Code server inside the agent sandbox";
         Documentation = [
-          "file://${config.home.homeDirectory}/rem/home/agent-sandbox.nix"
+          "file://${osConfig.rem.paths.resolved.rem}/home/agent-sandbox.nix"
         ];
         Wants = [ "agent-vm.socket" ];
         After = [ "agent-vm.socket" ];

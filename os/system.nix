@@ -16,6 +16,7 @@
   # even after weeks without rebuilding.
   programs.nh = {
     enable = true;
+    flake = lib.mkDefault config.rem.paths.resolved.userConfig;
     clean = {
       enable = lib.mkDefault true;
       dates = lib.mkDefault "weekly";

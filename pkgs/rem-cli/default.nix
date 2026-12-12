@@ -33,7 +33,8 @@ let
 
   # name: the command is rem-<name>. deps: packages put on its PATH (`nix`, `nix-store`,
   # `systemctl`, `systemd-run` are the system's). vars: Nix values the script needs, set as shell
-  # variables before its text. repos: starts with ./lib/repos.sh (in the user's repo; with
+  # variables before its text. needRepo: prepends ./lib/repo-path.sh (resolves $repo from $NH_FLAKE
+  # or $defaultRepo). repos: implies needRepo and prepends ./lib/repos.sh (cd into $repo; with
   # $REM_REPO's rem checkout when it is set). vmLaunch: appends ./lib/vm-launch.sh (shared by
   # rem-vm-start and rem-vm-open).
   commands = [

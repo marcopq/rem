@@ -26,7 +26,4 @@
   # The keyboard of the login screen and, at first, of the desktop (its own layouts are then set
   # from the desktop).
   services.xserver.xkb.layout = "us";
-
-  # This repo: rem-build, rem-switch and nh build from here.
-  programs.nh.flake = "/home/alice/nixos-config";
 }

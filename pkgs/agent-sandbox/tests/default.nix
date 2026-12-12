@@ -14,6 +14,7 @@
   programs,
   hostRepoInside,
   agentRepoInBuild,
+  agentSandboxNested,
 }:
 
 runCommand "agent-sandbox-tests"
@@ -26,7 +27,7 @@ runCommand "agent-sandbox-tests"
       python3
     ]
     ++ programs;
-    inherit agentRepoInBuild;
+    inherit agentRepoInBuild agentSandboxNested;
   }
   ''
     git init -q repo

@@ -16,6 +16,7 @@ runCommand "rem-cli-tests"
       python3
     ]
     ++ programs;
+    repoPathLib = ../lib/repo-path.sh;
   }
   ''
     for test in ${./.}/*.sh; do
