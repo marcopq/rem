@@ -6,9 +6,8 @@
 # Shows what changed in each file since the last save and copies it into user/config/. Until you
 # commit, `git diff` there shows it again and `git restore` drops it; a file saved for the first
 # time is new to git: `git add` it to keep it (a flake only sees tracked files), delete it to drop
-# it. rem-config-restore puts the saved copies back on the desktop. The repo is $NH_FLAKE, default
-# ~/nixos-config.
-repo="${NH_FLAKE:-$HOME/nixos-config}"
+# it. rem-config-restore puts the saved copies back on the desktop. The repo is $repo (from
+# lib/repo-path.sh).
 config_home="${XDG_CONFIG_HOME:-$HOME/.config}"
 list="$config_home/rem/config-files"
 [ $# = 0 ] || { echo "Usage: rem-config-sync" >&2 && exit 2; }

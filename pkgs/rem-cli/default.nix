@@ -19,6 +19,8 @@
   # This host's name and its user (homeConfigurations."<user>@<hostName>").
   hostName,
   user,
+  # Default path to the user's NixOS config repo (relative to $HOME, or absolute).
+  defaultRepo ? "nixos-config",
   # Where home/agent-sandbox.nix mounts the user's repo and the rem checkout inside the sandbox
   # (it reads them from here, passthru).
   hostRepoInside ? "/run/host/nixos-config",
@@ -96,6 +98,7 @@ let
         diffutils
         jq
       ];
+      needRepo = true;
     }
     {
       name = "config-restore";
@@ -103,6 +106,7 @@ let
         coreutils
         jq
       ];
+      needRepo = true;
     }
     {
       name = "pkg-add";
@@ -113,6 +117,7 @@ let
         # It applies with rem-switch-home.
         programs.switch-home
       ];
+      needRepo = true;
     }
     {
       name = "pkg-drop";
@@ -123,6 +128,7 @@ let
         programs.switch-home
       ];
       vars = { inherit hostName; };
+      needRepo = true;
     }
     {
       name = "try";
@@ -143,6 +149,7 @@ let
         programs.switch-home
       ];
       vars = { inherit hostName user; };
+      needRepo = true;
     }
     {
       name = "vm-run";
@@ -220,8 +227,12 @@ let
       deps,
       vars ? { },
       repos ? false,
+      needRepo ? repos,
       vmLaunch ? false,
     }:
+    let
+      allVars = vars // lib.optionalAttrs needRepo { inherit defaultRepo; };
+    in
     writeShellApplication {
       name = "rem-${name}";
       runtimeInputs = deps;
@@ -229,8 +240,9 @@ let
         # Always quoted: shellcheck reads some unquoted values as a command's output assigned
         # (SC2209).
         lib.concatLines (
-          lib.mapAttrsToList (n: v: "${n}='${lib.replaceStrings [ "'" ] [ "'\\''" ] v}'") vars
+          lib.mapAttrsToList (n: v: "${n}='${lib.replaceStrings [ "'" ] [ "'\\''" ] v}'") allVars
         )
+        + lib.optionalString needRepo (builtins.readFile ./lib/repo-path.sh)
         + lib.optionalString repos (builtins.readFile ./lib/repos.sh)
         + builtins.readFile ./rem-${name}.sh
         + lib.optionalString vmLaunch (builtins.readFile ./lib/vm-launch.sh);

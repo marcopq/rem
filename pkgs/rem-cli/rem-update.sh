@@ -5,13 +5,13 @@
 # Applies with rem-switch-boot: the new system runs from the next boot (it asks for the password),
 # the home config now. If the build fails, or it stops before the system is set for the next boot
 # (password cancelled, Ctrl-C, the window closed), flake.lock is put back. Never changes the user's
-# copies (user/config/). The repo is $NH_FLAKE, default ~/nixos-config. Set by default.nix:
+# copies (user/config/). The repo is $repo (from lib/repo-path.sh). Set by default.nix:
 # $hostName, $user.
 if [ $# != 0 ]; then
   echo "Usage: rem-update" >&2
   exit 2
 fi
-cd "${NH_FLAKE:-$HOME/nixos-config}"
+cd "$repo"
 export NH_FLAKE=$PWD
 if ! git diff --quiet HEAD -- flake.lock; then
   echo "rem-update: flake.lock has uncommitted changes; commit or drop them first." >&2

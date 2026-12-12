@@ -35,16 +35,32 @@ busy() { body=$1 notify --urgency=low; }
 zed() { systemd-run --user --scope --collect --quiet "$zeditor" "$@" >/dev/null 2>&1 || true; }
 # Text from the agent's commits and the build: no control characters (terminal escapes).
 clean() { LC_ALL=C tr -d '\000-\010\013-\037\177'; }
-# The repos, by their folder in the user's and the agent's homes: the user's config, and rem when
-# both have a checkout of it.
+# The repos on the host, resolved from $hostRepo and $hostRem (relative to $HOME, or absolute).
+resolve_host() {
+  case "$1" in
+    /*) printf '%s\n' "$1" ;;
+    ~/*) printf '%s\n' "$HOME/${1#\~/}" ;;
+    *) printf '%s\n' "$HOME/$1" ;;
+  esac
+}
+host_repo=$(resolve_host "$hostRepo")
+host_rem=$(resolve_host "$hostRem")
+repo_path() {
+  case "$1" in
+    nixos-config) printf '%s\n' "$host_repo" ;;
+    rem) printf '%s\n' "$host_rem" ;;
+  esac
+}
+
+# The repos in this run: the user's config, and rem when both have a checkout of it.
 repos=(nixos-config)
-if [ -e "$HOME/rem/.git" ] && "$agentSandbox" --build test -e "$agentHomeInBuild/rem/.git"; then
+if [ -e "$host_rem/.git" ] && "$agentSandbox" --build test -e "$agentHomeInBuild/rem/.git"; then
   repos+=(rem)
 fi
 # A run that doesn't apply leaves no `agente` branch behind (the agent could fetch it).
 drop_branch() {
   local r
-  for r in "${repos[@]}"; do git -C "$HOME/$r" update-ref -d refs/heads/agente 2>/dev/null || true; done
+  for r in "${repos[@]}"; do git -C "$(repo_path "$r")" update-ref -d refs/heads/agente 2>/dev/null || true; done
 }
 fail() {
   drop_branch
@@ -61,7 +77,7 @@ fail() {
 cleanup() {
   local r
   for r in "${repos[@]}"; do
-    git -C "$HOME/$r" worktree remove --force "$review/$r" 2>/dev/null || true
+    git -C "$(repo_path "$r")" worktree remove --force "$review/$r" 2>/dev/null || true
     rm -f "$state/$r.bundle"
   done
 }
@@ -95,16 +111,16 @@ program_changes() {
 build() {
   local flake outs override=()
   local locked
-  flake="git+file://$HOME/nixos-config?rev=$(git -C "$HOME/nixos-config" rev-parse agente)"
+  flake="git+file://$host_repo?rev=$(git -C "$host_repo" rev-parse agente)"
   if [ ${#repos[@]} = 2 ]; then
     # The agent's rem must hold the rem its config pins: building an older one would quietly undo
     # published changes.
-    locked=$(git -C "$HOME/nixos-config" show agente:flake.lock 2>/dev/null |
+    locked=$(git -C "$host_repo" show agente:flake.lock 2>/dev/null |
       jq -r '.nodes.rem.locked.rev // empty' || true)
-    if [ -n "$locked" ] && ! git -C "$HOME/rem" merge-base --is-ancestor "$locked" agente 2>/dev/null; then
+    if [ -n "$locked" ] && ! git -C "$host_rem" merge-base --is-ancestor "$locked" agente 2>/dev/null; then
       fail "El rem del agente no contiene el rem que fija su flake.lock: tiene que hacer 'git pull --rebase' en ~/rem."
     fi
-    override=(--override-input rem "git+file://$HOME/rem?rev=$(git -C "$HOME/rem" rev-parse agente)")
+    override=(--override-input rem "git+file://$host_rem?rev=$(git -C "$host_rem" rev-parse agente)")
   fi
   busy "Construyendo el sistema…"
   outs=$("$agentSandbox" --build nix build --no-link --print-out-paths "${override[@]}" \
@@ -121,9 +137,9 @@ build() {
 summary() {
   local commits files kernel_old kernel_new home_old changes system apps r
   # awk, not head: head stops reading, and the next git log would die of SIGPIPE (pipefail).
-  commits=$(for r in "${repos[@]}"; do git -C "$HOME/$r" log --format="$r: %s" main..agente; done |
+  commits=$(for r in "${repos[@]}"; do git -C "$(repo_path "$r")" log --format="$r: %s" main..agente; done |
     awk 'NR <= 8' | cut -c1-100 | clean)
-  files=$(for r in "${repos[@]}"; do git -C "$HOME/$r" diff --name-only main agente; done)
+  files=$(for r in "${repos[@]}"; do git -C "$(repo_path "$r")" diff --name-only main agente; done)
   home_old=$(readlink -f "$home_current" || true)
   {
     echo "# $title"
@@ -175,16 +191,16 @@ for r in "${repos[@]}"; do
   "$agentSandbox" --build \
     git -C "$agentHomeInBuild/$r" bundle create - HEAD >"$state/$r.bundle" 2>>"$log" ||
     fail "No se pudo leer el repo $r del agente."
-  git -C "$HOME/$r" -c transfer.fsckObjects=true fetch --quiet --no-tags --no-write-fetch-head \
+  git -C "$(repo_path "$r")" -c transfer.fsckObjects=true fetch --quiet --no-tags --no-write-fetch-head \
     "$state/$r.bundle" +HEAD:refs/heads/agente 2>>"$log" ||
     fail "No se pudieron traer los cambios del agente en $r."
-  git -C "$HOME/$r" merge-base --is-ancestor main agente ||
+  git -C "$(repo_path "$r")" merge-base --is-ancestor main agente ||
     fail "El agente no partió de tu main actual en $r: tiene que hacer 'git pull --rebase'."
 
   # Review checkout: main plus the agent's changes, uncommitted, so Zed shows them as changes.
-  git -C "$HOME/$r" worktree remove --force "$review/$r" 2>/dev/null || true
-  git -C "$HOME/$r" worktree prune
-  git -C "$HOME/$r" worktree add --quiet --detach "$review/$r" main 2>>"$log"
+  git -C "$(repo_path "$r")" worktree remove --force "$review/$r" 2>/dev/null || true
+  git -C "$(repo_path "$r")" worktree prune
+  git -C "$(repo_path "$r")" worktree add --quiet --detach "$review/$r" main 2>>"$log"
   git -C "$review/$r" restore --source=agente --worktree -- .
 done
 
@@ -203,9 +219,9 @@ while true; do
       for r in "${repos[@]}"; do
         git -C "$review/$r" add -A
         tree=$(git -C "$review/$r" write-tree)
-        if [ "$tree" != "$(git -C "$HOME/$r" rev-parse 'agente^{tree}')" ]; then
-          edit=$(git -C "$HOME/$r" commit-tree "$tree" -p agente -m "Edits made while reviewing the agent's change")
-          git -C "$HOME/$r" update-ref refs/heads/agente "$edit"
+        if [ "$tree" != "$(git -C "$(repo_path "$r")" rev-parse 'agente^{tree}')" ]; then
+          edit=$(git -C "$(repo_path "$r")" commit-tree "$tree" -p agente -m "Edits made while reviewing the agent's change")
+          git -C "$(repo_path "$r")" update-ref refs/heads/agente "$edit"
           edited=1
         fi
       done
@@ -220,9 +236,9 @@ while true; do
       # Project settings in .zed/ can make Zed run commands: then show only the diff. The list is
       # read whole first: grep -q in a pipe stops early, a writer dies of SIGPIPE and, with
       # pipefail, the check would pass.
-      changed=$(for r in "${repos[@]}"; do git -C "$HOME/$r" diff --name-only main agente; done)
+      changed=$(for r in "${repos[@]}"; do git -C "$(repo_path "$r")" diff --name-only main agente; done)
       if grep -q '^\.zed/' <<<"$changed"; then
-        for r in "${repos[@]}"; do git -C "$HOME/$r" diff --src-prefix="a/$r/" --dst-prefix="b/$r/" main agente; done >"$state/cambios.diff"
+        for r in "${repos[@]}"; do git -C "$(repo_path "$r")" diff --src-prefix="a/$r/" --dst-prefix="b/$r/" main agente; done >"$state/cambios.diff"
         zed "$summary_file" "$state/cambios.diff"
       else
         zed "${repos[@]/#/$review/}" "$summary_file"
@@ -256,16 +272,17 @@ if [ "$home_out" != "$(readlink -f "$home_current" || true)" ]; then
   done_msg="Configuración aplicada."
 fi
 
-echo "Applied $(for r in "${repos[@]}"; do printf '%s %s ' "$r" "$(git -C "$HOME/$r" rev-parse --short agente)"; done): $out $home_out"
+echo "Applied $(for r in "${repos[@]}"; do printf '%s %s ' "$r" "$(git -C "$(repo_path "$r")" rev-parse --short agente)"; done): $out $home_out"
 echo "RESULT=applied"
 
 # main follows what is now running. A checkout only moves if it is on main.
 stuck=()
 for r in "${repos[@]}"; do
-  if [ "$(git -C "$HOME/$r" symbolic-ref --short -q HEAD)" != main ]; then
-    git -C "$HOME/$r" update-ref refs/heads/main agente
-  elif ! git -C "$HOME/$r" merge --ff-only --quiet agente 2>>"$log"; then
-    stuck+=("$HOME/$r")
+  p=$(repo_path "$r")
+  if [ "$(git -C "$p" symbolic-ref --short -q HEAD)" != main ]; then
+    git -C "$p" update-ref refs/heads/main agente
+  elif ! git -C "$p" merge --ff-only --quiet agente 2>>"$log"; then
+    stuck+=("$p")
   fi
 done
 if [ ${#stuck[@]} != 0 ]; then

@@ -5,6 +5,8 @@
   inputs,
   hostName,
   user,
+  repo ? "nixos-config",
+  remRepo ? "rem",
 }:
 
 let
@@ -21,6 +23,8 @@ rec {
   agent-guard = pkgs.callPackage ./agent-guard { };
   agent-sandbox = pkgs.callPackage ./agent-sandbox {
     inherit hostName user rem-cli;
+    hostRepo = repo;
+    hostRem = remRepo;
     inherit (inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}) antigravity-hub;
   };
   cachyos-settings = pkgs.callPackage ./cachyos-settings { src = inputs.cachyos-settings; };
@@ -45,7 +49,10 @@ rec {
   };
   # rem's Omarchy shell plugins (validated), and `rem-plugins.plugin` to validate external ones.
   rem-plugins = pkgs.callPackage ./rem-plugins { inherit omarchySrc; };
-  rem-cli = pkgs.callPackage ./rem-cli { inherit hostName user; };
+  rem-cli = pkgs.callPackage ./rem-cli {
+    inherit hostName user;
+    defaultRepo = repo;
+  };
 
   # T3 Code with only Claude Code and Antigravity's `agy` on its PATH (by default the package adds
   # Codex, Cursor Agent, Grok and OpenCode too). Only the wrappers are rebuilt locally; T3 itself

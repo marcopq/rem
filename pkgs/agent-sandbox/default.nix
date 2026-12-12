@@ -40,6 +40,10 @@
   # homeConfigurations."<user>@<hostName>").
   hostName,
   user,
+  # Paths to the user's NixOS config repo and optional rem checkout on the host
+  # (relative to $HOME, or absolute).
+  hostRepo ? "nixos-config",
+  hostRem ? "rem",
 }:
 
 let
@@ -111,6 +115,8 @@ let
     ];
     vars = {
       inherit
+        hostRepo
+        hostRem
         hostRepoInside
         hostRemInside
         agentHomeInBuild
@@ -145,7 +151,13 @@ let
       jq
     ];
     vars = {
-      inherit hostName user agentHomeInBuild;
+      inherit
+        hostName
+        user
+        hostRepo
+        hostRem
+        agentHomeInBuild
+        ;
       agentSandbox = lib.getExe agentSandbox;
       applySwitch = lib.getExe applySwitch;
       zeditor = "${zed-editor}/bin/zeditor";

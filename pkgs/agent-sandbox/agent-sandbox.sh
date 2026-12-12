@@ -10,6 +10,15 @@
 U=$HOME
 R=${XDG_RUNTIME_DIR:?}
 SBX_HOME=$U/.local/share/agent-sandbox/home
+resolve_host() {
+  case "$1" in
+    /*) printf '%s\n' "$1" ;;
+    ~/*) printf '%s\n' "$U/${1#\~/}" ;;
+    *) printf '%s\n' "$U/$1" ;;
+  esac
+}
+host_repo=$(resolve_host "$hostRepo")
+host_rem=$(resolve_host "$hostRem")
 
 args=(
   --unshare-all --share-net --die-with-parent
@@ -35,8 +44,8 @@ case "${1:-}" in
     --tmpfs /tmp
     --tmpfs "$U"
     --bind "$U/.cache/rem-apply" "$U/.cache"
-    --ro-bind "$U/nixos-config" "$U/nixos-config"
-    --ro-bind-try "$U/rem" "$U/rem"
+    --ro-bind "$host_repo" "$host_repo"
+    --ro-bind-try "$host_rem" "$host_rem"
     # The agent's whole home, so symlinks the agent left there (e.g. ~/nixos-config) resolve
     # inside this sandbox, never on the host.
     --ro-bind-try "$SBX_HOME" "$agentHomeInBuild"
@@ -139,8 +148,8 @@ args+=(
   # config and the rem checkout, if they have one. The user reaches this home from the host at
   # $SBX_HOME.
   --bind "$SBX_HOME" "$U"
-  --ro-bind "$U/nixos-config" "$hostRepoInside"
-  --ro-bind-try "$U/rem" "$hostRemInside"
+  --ro-bind "$host_repo" "$hostRepoInside"
+  --ro-bind-try "$host_rem" "$hostRemInside"
 )
 # The config's mounts, in order: read-only, writable, then hidden (an empty dir over it).
 # An entry is a path (mounted at the same place) or {from, to}.

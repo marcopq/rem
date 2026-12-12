@@ -4,8 +4,7 @@
 # hosts/<this host>/packages.json, and applies the home config (rem-switch-home). A name in neither
 # list is reported (rem or the user's home.nix may install it); if none was there, it fails. If the
 # switch fails or is interrupted, the lists are put back as they were. Nothing is committed. The
-# repo is $NH_FLAKE, default ~/nixos-config. Set by default.nix: $hostName.
-repo="${NH_FLAKE:-$HOME/nixos-config}"
+# repo is $repo (from lib/repo-path.sh). Set by default.nix: $hostName.
 export NH_FLAKE="$repo"
 
 [ $# -gt 0 ] || { echo "Usage: rem-pkg-drop <packages...>" >&2 && exit 2; }

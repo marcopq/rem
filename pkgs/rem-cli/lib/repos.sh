@@ -1,9 +1,8 @@
-# Prepended (by default.nix) to the rem-* commands that build the user's repo. Goes to the user's
-# repo ($NH_FLAKE, default ~/nixos-config) and sets $override: empty, so the repo builds the rem its
-# flake.lock pins (the published one, as plain `nh` does), unless $REM_REPO names a rem checkout
-# to build with instead (development: `REM_REPO=~/rem rem-build`). That checkout must contain the
-# pinned rem: an older one would quietly undo published changes (rem's CI publishes new locks).
-repo=${NH_FLAKE:-$HOME/nixos-config}
+# Prepended (by default.nix, after lib/repo-path.sh) to the rem-* commands that build the user's
+# repo. Goes to $repo and sets $override: empty, so the repo builds the rem its flake.lock pins
+# (the published one, as plain `nh` does), unless $REM_REPO names a rem checkout to build with
+# instead (development: `REM_REPO=~/rem rem-build`). That checkout must contain the pinned rem: an
+# older one would quietly undo published changes (rem's CI publishes new locks).
 rem_repo=""
 if [ -n "${REM_REPO:-}" ]; then
   # Absolute before the cd below, so REM_REPO=. names the folder it was run from.

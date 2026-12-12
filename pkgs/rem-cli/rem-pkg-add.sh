@@ -4,8 +4,7 @@
 # user/packages.json in the user's repo (every machine; home/packages.nix installs it) and applies
 # the home config (rem-switch-home: no password, unless the system must be applied first). If that
 # fails or is interrupted, the list is put back as it was. Nothing is committed: commit the list
-# when you want. The repo is $NH_FLAKE, default ~/nixos-config.
-repo="${NH_FLAKE:-$HOME/nixos-config}"
+# when you want. The repo is $repo (from lib/repo-path.sh).
 export NH_FLAKE="$repo"
 rel=user/packages.json
 list="$repo/$rel"

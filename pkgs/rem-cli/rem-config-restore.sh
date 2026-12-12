@@ -2,9 +2,8 @@
 # Usage: rem-config-restore
 # The files are those home/rem-config.nix lists in ~/.config/rem/config-files (see
 # rem-config-sync). The saved copy is the user's (user/config/ in their repo), or rem's default
-# while there is none. Also fixes a desktop file that is missing or broken. The repo is $NH_FLAKE,
-# default ~/nixos-config.
-repo="${NH_FLAKE:-$HOME/nixos-config}"
+# while there is none. Also fixes a desktop file that is missing or broken. The repo is $repo (from
+# lib/repo-path.sh).
 config_home="${XDG_CONFIG_HOME:-$HOME/.config}"
 list="$config_home/rem/config-files"
 [ $# = 0 ] || { echo "Usage: rem-config-restore" >&2 && exit 2; }
