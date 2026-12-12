@@ -6,7 +6,8 @@ name: update
 
 on:
   schedule:
-    - cron: "0 4 * * *"
+    # Not on the hour: GitHub delays or drops scheduled runs at its busiest times.
+    - cron: "17 4 * * *"
   workflow_dispatch:
 
 permissions:
