@@ -11,24 +11,35 @@ pid_file="$state_dir/pid"
 
 cleanup_runtime() {
   rm -f "$state_dir/disk.qcow2" "$state_dir/key" "$state_dir/key.pub" \
-    "$state_dir/pid" "$state_dir/qmp.sock" "$state_dir/result"
+    "$state_dir/pid" "$state_dir/qmp.sock" "$state_dir/result" "$state_dir/result-toplevel"
 }
 
-if [ ! -f "$pid_file" ]; then
+pid=""
+if [ -f "$pid_file" ]; then
+  pid=$(cat "$pid_file")
+fi
+
+unit_active=0
+if command -v systemctl >/dev/null 2>&1 && systemctl --user is-active --quiet rem-vm.service 2>/dev/null; then
+  unit_active=1
+fi
+
+if [[ ! "$pid" =~ ^[1-9][0-9]*$ ]] || ! kill -0 "$pid" 2>/dev/null; then
+  if [ "$unit_active" = "1" ]; then
+    echo ">>> Stopping rem-vm.service..."
+    systemctl --user stop rem-vm.service 2>/dev/null || true
+    systemctl --user reset-failed rem-vm.service 2>/dev/null || true
+    cleanup_runtime
+    echo ">>> VM stopped."
+    exit 0
+  fi
   cleanup_runtime
   echo ">>> No VM is running."
   exit 0
 fi
 
-pid=$(cat "$pid_file")
-if ! kill -0 "$pid" 2>/dev/null; then
-  cleanup_runtime
-  echo ">>> No VM is running (cleaned up stale state)."
-  exit 0
-fi
-
 echo ">>> Stopping VM (pid $pid)..."
-rem-vm-run poweroff 2>/dev/null || true
+timeout 10 rem-vm-run poweroff 2>/dev/null || true
 
 for _ in $(seq 1 30); do
   if ! kill -0 "$pid" 2>/dev/null; then
@@ -38,8 +49,10 @@ for _ in $(seq 1 30); do
 done
 
 if kill -0 "$pid" 2>/dev/null; then
-  systemctl --user stop rem-vm.service 2>/dev/null || true
-  kill "$pid" 2>/dev/null || true
+  if [ "$unit_active" = "1" ]; then
+    systemctl --user stop rem-vm.service 2>/dev/null || true
+  fi
+  kill -TERM -- -"$pid" 2>/dev/null || kill -TERM "$pid" 2>/dev/null || true
   for _ in $(seq 1 10); do
     if ! kill -0 "$pid" 2>/dev/null; then
       break
@@ -49,7 +62,7 @@ if kill -0 "$pid" 2>/dev/null; then
 fi
 
 if kill -0 "$pid" 2>/dev/null; then
-  kill -9 "$pid" 2>/dev/null || true
+  kill -KILL -- -"$pid" 2>/dev/null || kill -KILL "$pid" 2>/dev/null || true
 fi
 systemctl --user reset-failed rem-vm.service 2>/dev/null || true
 

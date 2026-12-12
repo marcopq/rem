@@ -5,7 +5,11 @@ state_dir="${XDG_CACHE_HOME:-$HOME/.cache}/rem-vm"
 pid_file="$state_dir/pid"
 key_file="$state_dir/key"
 
-if [ ! -f "$pid_file" ] || ! kill -0 "$(cat "$pid_file")" 2>/dev/null; then
+pid=""
+if [ -f "$pid_file" ]; then
+  pid=$(cat "$pid_file")
+fi
+if [[ ! "$pid" =~ ^[1-9][0-9]*$ ]] || ! kill -0 "$pid" 2>/dev/null; then
   echo "rem-vm-run: no VM is running. Start one with rem-vm-start or rem-vm-open." >&2
   exit 1
 fi
@@ -23,14 +27,21 @@ ssh_opts=(
   -o UserKnownHostsFile=/dev/null
   -o LogLevel=ERROR
   -o ConnectTimeout=5
+  -o ServerAliveInterval=5
+  -o ServerAliveCountMax=2
   -p "$vmPort"
 )
 
 if [ $# -eq 0 ]; then
   exec ssh "${ssh_opts[@]}" "$vm_user@127.0.0.1"
-elif [ $# -eq 1 ]; then
-  exec ssh "${ssh_opts[@]}" "$vm_user@127.0.0.1" "$1"
-else
-  printf -v remote_cmd '%q ' "$@"
-  exec ssh "${ssh_opts[@]}" "$vm_user@127.0.0.1" "$remote_cmd"
 fi
+
+if [ $# -eq 1 ]; then
+  cmd=$1
+else
+  printf -v cmd '%q ' "$@"
+fi
+# Shell-agnostic transport (base64 has no quotes or backslashes, so both fish and bash login
+# shells pass it untouched to bash -c) while leaving SSH stdin intact for piped commands.
+b64=$(printf '%s' "$cmd" | base64 -w0)
+exec ssh "${ssh_opts[@]}" "$vm_user@127.0.0.1" "bash -c 'eval \"\$(printf %s $b64 | base64 -d)\"'"

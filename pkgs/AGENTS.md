@@ -11,7 +11,8 @@ Rules for this folder, which holds every package the flake builds itself.
   registered with one entry (name + dependencies) in `pkgs/rem-cli/default.nix`; values that come
   from Nix (like the host name) are passed there as `vars`, not written into the script. Commands
   that build the user's repo start with `lib/repos.sh` (`repos = true`): the user's repo, built
-  with the rem its `flake.lock` pins or the checkout `$REM_REPO` names. As in Omarchy, every command is its own script: one command calls another by its
+  with the rem its `flake.lock` pins or the checkout `$REM_REPO` names (`rem-vm-start` and
+  `rem-vm-open` also share `lib/vm-launch.sh` in the same way). As in Omarchy, every command is its own script: one command calls another by its
   `rem-*` name to reuse it, and a few lines two scripts need are copied, not shared. Every `rem-*`
   is a command the user runs; no helpers under that name. Menus, keybindings and agents call
   commands by their `rem-*` name. Exception: `rem-apply` and its helpers belong to the agent

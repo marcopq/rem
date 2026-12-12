@@ -10,14 +10,22 @@ fi
 state_dir="${XDG_CACHE_HOME:-$HOME/.cache}/rem-vm"
 pid_file="$state_dir/pid"
 
-if [ ! -f "$pid_file" ] || ! kill -0 "$(cat "$pid_file")" 2>/dev/null; then
+pid=""
+if [ -f "$pid_file" ]; then
+  pid=$(cat "$pid_file")
+fi
+if [[ ! "$pid" =~ ^[1-9][0-9]*$ ]] || ! kill -0 "$pid" 2>/dev/null; then
   echo "rem-vm-apply: no VM is running. Start one with rem-vm-start or rem-vm-open." >&2
   exit 1
 fi
 
 echo ">>> Building VM configuration for $hostName..."
-toplevel=$(nix build "${override[@]}" --no-link --print-out-paths \
+toplevel=$(nix build "${override[@]}" --out-link "$state_dir/result-toplevel" --print-out-paths \
   ".#nixosConfigurations.$hostName.config.virtualisation.vmVariant.system.build.toplevel")
+
+echo ">>> Registering closure metadata in the VM..."
+mapfile -t closure < <(nix-store -qR "$toplevel")
+nix-store --dump-db "${closure[@]}" | rem-vm-run nix-store --load-db
 
 echo ">>> Switching running VM to $toplevel..."
 # `test` activates the system and Home Manager live without installing a bootloader (the VM boots

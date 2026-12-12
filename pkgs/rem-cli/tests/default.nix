@@ -4,16 +4,25 @@
 {
   runCommand,
   jq,
+  python3,
   # The commands the tests run.
   programs,
 }:
 
-runCommand "rem-cli-tests" { nativeBuildInputs = [ jq ] ++ programs; } ''
-  for test in ${./.}/*.sh; do
-    name=$(basename "$test")
-    echo "test: $name"
-    mkdir "$name"
-    (cd "$name" && bash "$test")
-  done
-  touch $out
-''
+runCommand "rem-cli-tests"
+  {
+    nativeBuildInputs = [
+      jq
+      python3
+    ]
+    ++ programs;
+  }
+  ''
+    for test in ${./.}/*.sh; do
+      name=$(basename "$test")
+      echo "test: $name"
+      mkdir "$name"
+      (cd "$name" && bash "$test")
+    done
+    touch $out
+  ''

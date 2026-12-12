@@ -69,7 +69,7 @@
       };
       ciHost = ci.nixosConfigurations.ci;
 
-      # A repo's hosts, evaluated (not built): system and Home Manager.
+      # A repo's hosts, evaluated (not built): system, VM variant, and Home Manager.
       hostsEval =
         name: repo:
         pkgs.writeText name (
@@ -77,6 +77,9 @@
             lib.mapAttrsToList (
               name: host:
               "${name} ${builtins.unsafeDiscardStringContext host.config.system.build.toplevel.drvPath}"
+            ) repo.nixosConfigurations
+            ++ lib.mapAttrsToList (
+              name: host: "${name}-vm ${builtins.unsafeDiscardStringContext host.config.system.build.vm.drvPath}"
             ) repo.nixosConfigurations
             ++ lib.mapAttrsToList (
               name: home: "${name} ${builtins.unsafeDiscardStringContext home.activationPackage.drvPath}"

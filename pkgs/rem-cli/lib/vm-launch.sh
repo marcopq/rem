@@ -14,12 +14,22 @@ pid_file="$state_dir/pid"
 
 if [ -f "$pid_file" ]; then
   old_pid=$(cat "$pid_file")
-  if kill -0 "$old_pid" 2>/dev/null; then
+  if [[ "$old_pid" =~ ^[1-9][0-9]*$ ]] && kill -0 "$old_pid" 2>/dev/null; then
     echo "rem-vm: a VM is already running (pid $old_pid). Use rem-vm-apply or rem-vm-stop." >&2
     exit 1
   fi
 fi
+if command -v systemctl >/dev/null 2>&1 && systemctl --user is-active --quiet rem-vm.service 2>/dev/null; then
+  echo "rem-vm: rem-vm.service is already active. Use rem-vm-apply or rem-vm-stop." >&2
+  exit 1
+fi
 
+if [ "$headless" = "0" ] && [ -z "${DISPLAY:-}" ] && [ -z "${WAYLAND_DISPLAY:-}" ]; then
+  echo "rem-vm-open: no DISPLAY or WAYLAND_DISPLAY set. Use rem-vm-start for headless mode." >&2
+  exit 1
+fi
+
+min_mem="${REM_VM_MIN_MEM:-$vmMinMemMiB}"
 mem_avail_kb=0
 while read -r key val _; do
   if [ "$key" = "MemAvailable:" ]; then
@@ -28,8 +38,8 @@ while read -r key val _; do
   fi
 done </proc/meminfo
 mem_avail_mib=$((mem_avail_kb / 1024))
-if [ "$mem_avail_mib" -lt "$vmMinMemMiB" ]; then
-  echo "rem-vm: need at least ${vmMinMemMiB} MiB of available memory (have ${mem_avail_mib} MiB)." >&2
+if [ "$mem_avail_mib" -lt "$min_mem" ]; then
+  echo "rem-vm: need at least ${min_mem} MiB of available memory (have ${mem_avail_mib} MiB; set REM_VM_MIN_MEM to override)." >&2
   exit 1
 fi
 
@@ -37,13 +47,16 @@ if [ ! -r /dev/kvm ] || [ ! -w /dev/kvm ]; then
   echo ">>> Warning: /dev/kvm is not accessible; QEMU will fall back to slow software emulation." >&2
 fi
 
-rm -rf "$state_dir"
-mkdir -p "$state_dir"
-ssh-keygen -q -t ed25519 -N "" -f "$state_dir/key"
-
+# Build before wiping $state_dir so a failed build keeps previous logs and screenshots intact.
 echo ">>> Building VM for $hostName..."
-nix build "${override[@]}" --out-link "$state_dir/result" \
-  ".#nixosConfigurations.$hostName.config.system.build.vm"
+vm_out=$(nix build "${override[@]}" --no-link --print-out-paths \
+  ".#nixosConfigurations.$hostName.config.system.build.vm")
+
+rm -rf "$state_dir"
+mkdir -p "$(dirname "$state_dir")"
+mkdir -m 0700 "$state_dir"
+ln -s "$vm_out" "$state_dir/result"
+ssh-keygen -q -t ed25519 -N "" -f "$state_dir/key"
 
 export NIX_DISK_IMAGE="$state_dir/disk.qcow2"
 qemu_args=(
@@ -60,9 +73,23 @@ if [ "$headless" = "1" ]; then
     systemd-run --user --unit=rem-vm --collect --quiet \
       --setenv="NIX_DISK_IMAGE=$NIX_DISK_IMAGE" \
       --property="StandardOutput=file:$state_dir/run.log" \
-      --property="StandardError=file:$state_dir/run.log" \
+      --property="StandardError=inherit" \
       "$state_dir/result/bin/run-$hostName-vm" "${qemu_args[@]}"
-    pid=$(systemctl --user show -p MainPID --value rem-vm.service)
+    pid=0
+    for _ in $(seq 1 20); do
+      pid=$(systemctl --user show -p MainPID --value rem-vm.service 2>/dev/null || echo 0)
+      if [[ "$pid" =~ ^[1-9][0-9]*$ ]]; then
+        break
+      fi
+      if ! systemctl --user is-active --quiet rem-vm.service 2>/dev/null; then
+        break
+      fi
+      sleep 0.1
+    done
+    if [[ ! "$pid" =~ ^[1-9][0-9]*$ ]]; then
+      echo "rem-vm-start: rem-vm.service failed to start. Check $state_dir/run.log and journalctl --user -u rem-vm.service." >&2
+      exit 1
+    fi
   else
     setsid "$state_dir/result/bin/run-$hostName-vm" "${qemu_args[@]}" >"$state_dir/run.log" 2>&1 </dev/null &
     pid=$!
@@ -86,18 +113,33 @@ if [ "$headless" = "1" ]; then
 else
   qemu_args+=(-device virtio-vga -display gtk)
   cleanup_window() {
-    if [ -n "${pid:-}" ] && kill -0 "$pid" 2>/dev/null; then
-      kill "$pid" 2>/dev/null || true
-      wait "$pid" 2>/dev/null || true
+    if [[ "${pid:-}" =~ ^[1-9][0-9]*$ ]] && kill -0 "$pid" 2>/dev/null; then
+      kill -TERM -- -"$pid" 2>/dev/null || kill -TERM "$pid" 2>/dev/null || true
+      for _ in $(seq 1 10); do
+        if ! kill -0 "$pid" 2>/dev/null; then
+          break
+        fi
+        sleep 0.5
+      done
+      if kill -0 "$pid" 2>/dev/null; then
+        kill -KILL -- -"$pid" 2>/dev/null || kill -KILL "$pid" 2>/dev/null || true
+      fi
     fi
     rm -f "$state_dir/disk.qcow2" "$state_dir/key" "$state_dir/key.pub" \
-      "$state_dir/pid" "$state_dir/qmp.sock" "$state_dir/result"
+      "$state_dir/pid" "$state_dir/qmp.sock" "$state_dir/result" "$state_dir/result-toplevel"
   }
-  trap cleanup_window EXIT INT TERM
+  trap cleanup_window EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
 
   echo ">>> Opening VM window (SSH on 127.0.0.1:$vmPort)..."
-  "$state_dir/result/bin/run-$hostName-vm" "${qemu_args[@]}" >"$state_dir/run.log" 2>&1 &
+  setsid "$state_dir/result/bin/run-$hostName-vm" "${qemu_args[@]}" >"$state_dir/run.log" 2>&1 &
   pid=$!
   echo "$pid" >"$pid_file"
-  wait "$pid"
+  rc=0
+  wait "$pid" || rc=$?
+  if [ "$rc" -ne 0 ]; then
+    echo "rem-vm-open: VM exited with status $rc. Check $state_dir/run.log and $state_dir/serial.log." >&2
+    exit "$rc"
+  fi
 fi

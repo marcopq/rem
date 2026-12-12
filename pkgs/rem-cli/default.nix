@@ -29,10 +29,11 @@ let
   vmPort = "2223";
   vmMinMemMiB = "8192";
 
-  # name: the command is rem-<name>. deps: packages put on its PATH (`nix` is the system's).
-  # vars: Nix values the script needs, set as shell variables before its text. repos: starts with
-  # ./lib/repos.sh (in the user's repo; with $REM_REPO's rem checkout when it is set). vmLaunch:
-  # appends ./lib/vm-launch.sh (shared by rem-vm-start and rem-vm-open).
+  # name: the command is rem-<name>. deps: packages put on its PATH (`nix`, `nix-store`,
+  # `systemctl`, `systemd-run` are the system's). vars: Nix values the script needs, set as shell
+  # variables before its text. repos: starts with ./lib/repos.sh (in the user's repo; with
+  # $REM_REPO's rem checkout when it is set). vmLaunch: appends ./lib/vm-launch.sh (shared by
+  # rem-vm-start and rem-vm-open).
   commands = [
     {
       name = "build";
@@ -182,6 +183,7 @@ let
         git
         jq
         openssh
+        util-linux
       ];
       vars = {
         inherit hostName vmPort vmMinMemMiB;
@@ -243,6 +245,9 @@ symlinkJoin {
       programs = [
         programs.config-sync
         programs.config-restore
+        programs.vm-run
+        programs.vm-stop
+        programs.vm-screenshot
       ];
     };
   };
