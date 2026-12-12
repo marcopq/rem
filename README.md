@@ -18,14 +18,16 @@ the published one. To build with a rem checkout instead (changes not published y
 
 ```sh
 rem-build                 # format, check and build (rem too, with REM_REPO)
-rem-switch                # apply now: the system (asks for the password), then the home config
+rem-switch                # apply now: the system (asks for the password if it changed), then
+                          # the home config
 rem-switch-boot           # the same, but the new system runs from the next boot: nothing
                           # running restarts (a live switch can drop Bluetooth audio, rem#14)
 rem-switch-home           # apply only the home config (no password; sets the system for the
                           # next boot first when it is older than the repo's)
 rem-update                # update the user's repo to the published rem, show what rem changed
                           # in the desktop files the user keeps copies of, build, apply with
-                          # rem-switch-boot (asks for the password), commit flake.lock
+                          # rem-switch-boot (asks for the password if the system changed),
+                          # commit flake.lock
 rem-config-sync           # save the desktop's changed files into user/config/ (then commit)
 rem-config-restore        # put the saved copies back on the desktop
 rem-pkg-add <packages>    # install packages from nixpkgs into user/packages.json (no password)
