@@ -106,6 +106,4 @@ From the NixOS minimal ISO, with the user's repo (made from [template/](template
 - `scripts/vm/create-vm.sh` — creates the `nixos-test` VM (`ssh nixos-vm`).
 - `scripts/vm/deploy.sh` — copies the user's repo and this checkout to the VM and applies its host
   (system and home; the VM needs both).
-- `scripts/vm/create-install-test.sh` — throwaway VM that rehearses an install with disks that
-  mimic a real machine's (same `by-id`).
 - `scripts/vm/{snapshot,screenshot,type,run-in-session}.sh` — utilities.
