@@ -3,12 +3,12 @@
 # Usage: rem-vm-run [command...]
 # Set REM_VM_USER to connect as another user (default: root).
 vm_user="${REM_VM_USER:-root}"
-if [[ ! "$vm_user" =~ ^[a-zA-Z0-9._-]+$ ]]; then
+if [[ ! "$vm_user" =~ ^[a-zA-Z0-9_][a-zA-Z0-9._-]*$ ]]; then
   echo "rem-vm-run: invalid REM_VM_USER '$vm_user'." >&2
   exit 2
 fi
 
-sock_path="${XDG_RUNTIME_DIR:?}/vm.sock"
+sock_path="${XDG_RUNTIME_DIR:?}/agent-vm/vm.sock"
 key_file="$XDG_RUNTIME_DIR/rem-vm-key"
 
 vm_port=$(
@@ -44,10 +44,17 @@ if not re.fullmatch(r"[1-9][0-9]*", port):
     sys.exit(1)
 
 fd, tmp = tempfile.mkstemp(dir=os.path.dirname(key_file), prefix=".rem-vm-key.")
-with os.fdopen(fd, "wb") as f:
-    f.write(data)
-os.chmod(tmp, 0o600)
-os.replace(tmp, key_file)
+try:
+    with os.fdopen(fd, "wb") as f:
+        f.write(data)
+    os.chmod(tmp, 0o600)
+    os.replace(tmp, key_file)
+except Exception:
+    try:
+        os.unlink(tmp)
+    except OSError:
+        pass
+    raise
 print(port)
 PY
 )

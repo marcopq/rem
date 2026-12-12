@@ -8,7 +8,7 @@ if len(sys.argv) != 1:
     print("Usage: rem-vm-stop", file=sys.stderr)
     sys.exit(2)
 
-sock_path = os.path.join(os.environ["XDG_RUNTIME_DIR"], "vm.sock")
+sock_path = os.path.join(os.environ["XDG_RUNTIME_DIR"], "agent-vm", "vm.sock")
 try:
     s = socket.socket(socket.AF_UNIX)
     s.connect(sock_path)

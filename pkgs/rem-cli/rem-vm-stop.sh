@@ -40,7 +40,7 @@ if [[ ! "$pid" =~ ^[1-9][0-9]*$ ]] || ! kill -0 "$pid" 2>/dev/null; then
 fi
 
 echo ">>> Stopping VM (pid $pid)..."
-timeout 10 rem-vm-run poweroff </dev/null >/dev/null 2>&1 || true
+timeout 10 env REM_VM_USER=root rem-vm-run poweroff </dev/null >/dev/null 2>&1 || true
 
 for _ in $(seq 1 30); do
   if ! kill -0 "$pid" 2>/dev/null; then

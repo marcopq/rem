@@ -156,14 +156,14 @@ done < <(list .mounts.hide | home_paths)
 
 args+=(
   # Runtime dir: only the sandbox's Wayland, the filtered session bus and hyprctl, the screenshot
-  # socket, and PipeWire.
+  # and VM sockets, and PipeWire.
   --tmpfs "$R" --chmod 0700 "$R"
   "${wl_args[@]}"
   --ro-bind-try "$R/pipewire-0" "$R/pipewire-0"
   --ro-bind-try "$R/pulse" "$R/pulse"
   --ro-bind "$bus" "$R/bus"
   --ro-bind "$shot" "$R/screenshot.sock"
-  --ro-bind-try "$R/agent-vm.sock" "$R/vm.sock"
+  --ro-bind-try "$R/agent-vm" "$R/agent-vm"
 )
 if [ -n "$hypr_pid" ]; then
   args+=(

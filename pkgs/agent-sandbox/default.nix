@@ -1,9 +1,10 @@
 # The coding agents' bubblewrap sandbox: its programs, joined into one package. What the sandbox
 # allows (mounts, D-Bus calls, hyprctl queries, PATH, files for the seed) is not built in: it is a
 # JSON file home/agent-sandbox.nix writes and passes with `agent-sandbox --config <file>`.
-# Host side: agent-sandbox, rem-apply-ui (the rem-apply user service) and the helpers they
-# start. `passthru.inside`: the commands for the sandbox's PATH (rem-apply, screenshot,
-# agent-sandbox-seed, antigravity, a systemctl that works there). `passthru.tests`: ./tests.
+# Host side: agent-sandbox, rem-apply-ui (the rem-apply user service), agent-vmd (the agent-vm
+# user service) and the helpers they start. `passthru.inside`: the commands for the sandbox's PATH
+# (rem-apply, rem-vm-*, screenshot, agent-sandbox-seed, antigravity, a systemctl that works there).
+# `passthru.tests`: ./tests.
 {
   lib,
   callPackage,

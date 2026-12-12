@@ -101,7 +101,7 @@ if [ "$headless" = "1" ]; then
       echo "rem-vm-start: VM exited before SSH became ready. Check $state_dir/run.log and $state_dir/serial.log." >&2
       exit 1
     fi
-    if rem-vm-run true 2>/dev/null; then
+    if REM_VM_USER=root rem-vm-run true 2>/dev/null; then
       echo ">>> VM is ready (pid $pid, SSH on 127.0.0.1:$vmPort)."
       exit 0
     fi

@@ -259,6 +259,8 @@ in
         Documentation = [
           "file://${config.home.homeDirectory}/rem/home/agent-sandbox.nix"
         ];
+        Wants = [ "agent-vm.socket" ];
+        After = [ "agent-vm.socket" ];
         # Stops together with the proxy, its only user.
         StopWhenUnneeded = true;
       };
@@ -288,7 +290,8 @@ in
     systemd.user.sockets.agent-vm = {
       Unit.Description = "VM control socket for the agent sandbox";
       Socket = {
-        ListenStream = "%t/agent-vm.sock";
+        ListenStream = "%t/agent-vm/vm.sock";
+        DirectoryMode = "0700";
         SocketMode = "0600";
       };
       Install.WantedBy = [ "sockets.target" ];

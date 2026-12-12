@@ -19,7 +19,7 @@ if [ ! -f "$key_file" ]; then
 fi
 
 vm_user="${REM_VM_USER:-root}"
-if [[ ! "$vm_user" =~ ^[a-zA-Z0-9._-]+$ ]]; then
+if [[ ! "$vm_user" =~ ^[a-zA-Z0-9_][a-zA-Z0-9._-]*$ ]]; then
   echo "rem-vm-run: invalid REM_VM_USER '$vm_user'." >&2
   exit 2
 fi

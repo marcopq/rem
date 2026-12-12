@@ -15,8 +15,8 @@ Rules for this folder, which holds every package the flake builds itself.
   `rem-vm-open` also share `lib/vm-launch.sh` in the same way). As in Omarchy, every command is its own script: one command calls another by its
   `rem-*` name to reuse it, and a few lines two scripts need are copied, not shared. Every `rem-*`
   is a command the user runs; no helpers under that name. Menus, keybindings and agents call
-  commands by their `rem-*` name. Exception: `rem-apply` and its helpers belong to the agent
-  sandbox and live in `pkgs/agent-sandbox/`.
+  commands by their `rem-*` name. Exception: `rem-apply`, the sandbox `rem-vm-*` wrappers and
+  their helpers (`agent-vmd`, …) belong to the agent sandbox and live in `pkgs/agent-sandbox/`.
 - A package with code keeps its tests in `pkgs/<name>/tests/` (built by its `default.nix`) and
   exposes them as `passthru.tests`; `nix flake check` runs them under the package's name when
   they or the code they test change. Each new test guards a failure that really happened, and

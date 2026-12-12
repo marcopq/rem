@@ -12,6 +12,7 @@
 #
 # Ownership: start writes .agent-owned inside the VM state dir; stop/key/screenshot/logs refuse
 # to touch a VM that lacks .agent-owned (e.g. a user's interactive rem-vm-open session).
+import contextlib
 import fcntl
 import os
 import re
@@ -34,7 +35,11 @@ SAFE_ENV_KEYS = (
     "LANG",
     "NIX_REMOTE",
 )
+MAX_CONCURRENT_CLIENTS = 16
+TAIL_MAX_BYTES = 65536
+MAX_LINE_CHARS = 500
 qmp_lock = threading.Lock()
+client_sem = threading.BoundedSemaphore(MAX_CONCURRENT_CLIENTS)
 
 
 def state_dir():
@@ -46,8 +51,16 @@ def lock_path():
     return os.path.join(os.path.dirname(state_dir()), "rem-vm.lock")
 
 
+def dir_identity(path):
+    try:
+        st = os.stat(path)
+        return (st.st_dev, st.st_ino)
+    except OSError:
+        return None
+
+
 def clean(text):
-    return re.sub(r"[^ -~]", " ", text).strip()
+    return re.sub(r"[^ -~]", " ", text[:MAX_LINE_CHARS]).strip()
 
 
 def clean_env():
@@ -57,7 +70,8 @@ def clean_env():
 def vm_pid():
     pid_file = os.path.join(state_dir(), "pid")
     try:
-        raw = open(pid_file, encoding="utf-8").read().strip()
+        with open(pid_file, encoding="utf-8") as f:
+            raw = f.read().strip()
     except OSError:
         return None
     if not re.fullmatch(r"[1-9][0-9]*", raw):
@@ -70,15 +84,52 @@ def vm_pid():
     return pid
 
 
+def vm_unit_active():
+    try:
+        res = subprocess.run(
+            ["systemctl", "--user", "is-active", "--quiet", "rem-vm.service"],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            env=clean_env(),
+            timeout=5,
+        )
+        return res.returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
+def vm_running():
+    return vm_pid() is not None or vm_unit_active()
+
+
 def is_agent_owned():
     return os.path.isfile(os.path.join(state_dir(), ".agent-owned"))
 
 
-def send_line(sock, line):
+def send_bytes(sock, data):
     try:
-        sock.sendall((line + "\n").encode("utf-8", errors="replace"))
+        sock.sendall(data)
+        return True
     except OSError:
-        pass
+        return False
+
+
+def send_line(sock, line):
+    return send_bytes(sock, (line + "\n").encode("utf-8", errors="replace"))
+
+
+def read_tail(path, max_lines):
+    try:
+        with open(path, "rb") as f:
+            f.seek(0, os.SEEK_END)
+            size = f.tell()
+            f.seek(max(0, size - TAIL_MAX_BYTES))
+            chunk = f.read(TAIL_MAX_BYTES)
+    except OSError:
+        return []
+    lines = chunk.decode("utf-8", errors="replace").splitlines()
+    return [clean(line) for line in lines[-max_lines:] if clean(line)]
 
 
 def stream_command(sock, argv):
@@ -94,45 +145,53 @@ def stream_command(sock, argv):
         send_line(sock, f"log: failed to run {argv[0]}: {clean(str(e))}")
         return 127
     assert proc.stdout is not None
+    # Stop writing if the client disconnects or stalls, but keep draining stdout so the child
+    # finishes cleanly and releases any host state.
+    client_alive = True
     for raw in proc.stdout:
+        if not client_alive:
+            continue
         line = clean(raw.decode("utf-8", errors="replace"))
         if line:
-            send_line(sock, f"log: {line}")
+            client_alive = send_line(sock, f"log: {line}")
     return proc.wait()
 
 
-def acquire_lock():
+@contextlib.contextmanager
+def acquire_lock(shared=False):
     path = lock_path()
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    f = open(path, "w", encoding="utf-8")
-    fcntl.flock(f.fileno(), fcntl.LOCK_EX)
-    return f
+    f = open(path, "a", encoding="utf-8")
+    try:
+        fcntl.flock(f.fileno(), fcntl.LOCK_SH if shared else fcntl.LOCK_EX)
+        yield f
+    finally:
+        f.close()
 
 
 def handle_start(sock):
     with acquire_lock():
-        if vm_pid() is not None:
+        if vm_running():
             if is_agent_owned():
                 send_line(sock, "error: a VM is already running. Use rem-vm-apply or rem-vm-stop.")
             else:
                 send_line(sock, "error: a user VM is already running on the host.")
             return
+        before_id = dir_identity(state_dir())
         rc = stream_command(sock, ["rem-vm-start"])
         if rc != 0:
-            for name in ("run.log", "serial.log"):
-                path = os.path.join(state_dir(), name)
-                if not os.path.isfile(path):
-                    continue
-                try:
-                    tail = open(path, encoding="utf-8", errors="replace").readlines()[-20:]
-                except OSError:
-                    continue
-                if tail:
-                    send_line(sock, f"log: --- {name} (tail) ---")
-                    for line in tail:
-                        cleaned = clean(line)
-                        if cleaned:
-                            send_line(sock, f"log: {cleaned}")
+            recreated = dir_identity(state_dir()) not in (None, before_id)
+            if recreated:
+                for name in ("run.log", "serial.log"):
+                    tail = read_tail(os.path.join(state_dir(), name), 20)
+                    if tail:
+                        send_line(sock, f"log: --- {name} (tail) ---")
+                        for line in tail:
+                            if not send_line(sock, f"log: {line}"):
+                                break
+                if vm_running():
+                    send_line(sock, "log: >>> Cleaning up failed VM start...")
+                    stream_command(sock, ["rem-vm-stop"])
             send_line(sock, f"error: rem-vm-start failed (exit {rc})")
             return
         marker = os.path.join(state_dir(), ".agent-owned")
@@ -151,16 +210,21 @@ def handle_start(sock):
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
                 env=clean_env(),
+                timeout=5,
             )
-        except OSError:
+        except (OSError, subprocess.TimeoutExpired):
             pass
         send_line(sock, "ok")
 
 
 def handle_stop(sock):
     with acquire_lock():
-        if vm_pid() is not None and not is_agent_owned():
-            send_line(sock, "error: running VM was not started by the sandbox.")
+        if not is_agent_owned():
+            if vm_running():
+                send_line(sock, "error: running VM was not started by the sandbox.")
+            else:
+                send_line(sock, "log: >>> No VM is running.")
+                send_line(sock, "ok")
             return
         rc = stream_command(sock, ["rem-vm-stop"])
         if rc != 0:
@@ -170,90 +234,104 @@ def handle_stop(sock):
 
 
 def handle_key(sock):
-    if vm_pid() is None:
-        send_line(sock, "error: no VM is running. Start one with rem-vm-start.")
-        return
-    if not is_agent_owned():
-        send_line(sock, "error: running VM was not started by the sandbox.")
-        return
-    key_file = os.path.join(state_dir(), "key")
-    try:
-        key_bytes = open(key_file, "rb").read()
-    except OSError:
-        send_line(sock, "error: missing VM SSH key.")
-        return
+    with acquire_lock(shared=True):
+        if vm_pid() is None:
+            send_line(sock, "error: no VM is running. Start one with rem-vm-start.")
+            return
+        if not is_agent_owned():
+            send_line(sock, "error: running VM was not started by the sandbox.")
+            return
+        key_file = os.path.join(state_dir(), "key")
+        try:
+            with open(key_file, "rb") as f:
+                key_bytes = f.read()
+        except OSError:
+            send_line(sock, "error: missing VM SSH key.")
+            return
     if not key_bytes:
         send_line(sock, "error: empty VM SSH key.")
         return
-    sock.sendall(f"ok {VM_PORT}\n".encode("utf-8") + key_bytes)
+    send_bytes(sock, f"ok {VM_PORT}\n".encode("utf-8") + key_bytes)
 
 
 def handle_screenshot(sock):
-    if vm_pid() is None:
-        send_line(sock, "error: no VM is running. Start one with rem-vm-start.")
-        return
-    if not is_agent_owned():
-        send_line(sock, "error: running VM was not started by the sandbox.")
-        return
-    with qmp_lock:
-        with tempfile.TemporaryDirectory(prefix="agent-vmd-shot-") as tmpdir:
-            out_path = os.path.join(tmpdir, "shot.png")
-            res = subprocess.run(
-                ["rem-vm-screenshot", out_path],
-                stdin=subprocess.DEVNULL,
-                capture_output=True,
-                env=clean_env(),
-            )
-            if res.returncode != 0 or not os.path.isfile(out_path):
-                err = clean((res.stderr or res.stdout).decode("utf-8", errors="replace")[:200])
-                send_line(sock, f"error: {err or 'rem-vm-screenshot failed'}")
+    with acquire_lock(shared=True):
+        with qmp_lock:
+            if vm_pid() is None:
+                send_line(sock, "error: no VM is running. Start one with rem-vm-start.")
                 return
-            data = open(out_path, "rb").read()
+            if not is_agent_owned():
+                send_line(sock, "error: running VM was not started by the sandbox.")
+                return
+            with tempfile.TemporaryDirectory(prefix="agent-vmd-shot-") as tmpdir:
+                out_path = os.path.join(tmpdir, "shot.png")
+                try:
+                    res = subprocess.run(
+                        ["rem-vm-screenshot", out_path],
+                        stdin=subprocess.DEVNULL,
+                        capture_output=True,
+                        env=clean_env(),
+                        timeout=30,
+                    )
+                except (OSError, subprocess.TimeoutExpired) as e:
+                    send_line(sock, f"error: rem-vm-screenshot failed: {clean(str(e))}")
+                    return
+                if res.returncode != 0 or not os.path.isfile(out_path):
+                    err = clean((res.stderr or res.stdout).decode("utf-8", errors="replace")[:200])
+                    send_line(sock, f"error: {err or 'rem-vm-screenshot failed'}")
+                    return
+                with open(out_path, "rb") as f:
+                    data = f.read()
     if not data:
         send_line(sock, "error: empty screenshot.")
         return
-    sock.sendall(b"ok\n" + data)
+    send_bytes(sock, b"ok\n" + data)
 
 
 def handle_logs(sock):
-    if not is_agent_owned():
-        send_line(sock, "error: no sandbox-owned VM logs available.")
-        return
-    chunks = []
-    for name in ("run.log", "serial.log"):
-        path = os.path.join(state_dir(), name)
-        if not os.path.isfile(path):
-            continue
-        try:
-            lines = open(path, encoding="utf-8", errors="replace").readlines()[-80:]
-        except OSError:
-            continue
-        chunks.append(f"=== {name} ===")
-        chunks.extend(clean(line) for line in lines)
+    with acquire_lock(shared=True):
+        if not is_agent_owned():
+            send_line(sock, "error: no sandbox-owned VM logs available.")
+            return
+        chunks = []
+        for name in ("run.log", "serial.log"):
+            tail = read_tail(os.path.join(state_dir(), name), 80)
+            if not tail:
+                continue
+            chunks.append(f"=== {name} ===")
+            chunks.extend(tail)
     body = ("\n".join(chunks) + "\n").encode("utf-8")
-    sock.sendall(b"ok\n" + body)
+    send_bytes(sock, b"ok\n" + body)
 
 
 class Handler(socketserver.BaseRequestHandler):
     def handle(self):
-        self.request.settimeout(5.0)
-        try:
-            cmd = self.request.recv(64).decode("utf-8", errors="replace").strip()
-        except OSError:
+        if not client_sem.acquire(blocking=False):
+            self.request.settimeout(2.0)
+            send_line(self.request, "error: too many concurrent VM requests.")
             return
-        self.request.settimeout(None)
-        if cmd == "start":
-            handle_start(self.request)
-        elif cmd == "stop":
-            handle_stop(self.request)
-        elif cmd == "key":
-            handle_key(self.request)
-        elif cmd == "screenshot":
-            handle_screenshot(self.request)
-        elif cmd == "logs":
-            handle_logs(self.request)
-        else:
-            send_line(self.request, "error: unknown command")
+        try:
+            self.request.settimeout(5.0)
+            try:
+                raw = self.request.makefile("rb").readline(65)
+            except OSError:
+                return
+            cmd = raw.decode("utf-8", errors="replace").strip()
+            self.request.settimeout(10.0)
+            if cmd == "start":
+                handle_start(self.request)
+            elif cmd == "stop":
+                handle_stop(self.request)
+            elif cmd == "key":
+                handle_key(self.request)
+            elif cmd == "screenshot":
+                handle_screenshot(self.request)
+            elif cmd == "logs":
+                handle_logs(self.request)
+            else:
+                send_line(self.request, "error: unknown command")
+        finally:
+            client_sem.release()
 
 
 class SystemdUnixStreamServer(socketserver.ThreadingUnixStreamServer):

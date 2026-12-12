@@ -11,8 +11,12 @@ fi
 # sandbox while standalone host calls still find rem-vm-run.
 export PATH="$PATH:$fallbackVmRun"
 
-if ! REM_VM_USER=root rem-vm-run true 2>/dev/null; then
-  echo "rem-vm-apply: no VM is running. Start one with rem-vm-start or rem-vm-open." >&2
+if ! err=$(REM_VM_USER=root rem-vm-run true 2>&1); then
+  if [ -n "$err" ]; then
+    echo "$err" >&2
+  else
+    echo "rem-vm-apply: no VM is running. Start one with rem-vm-start or rem-vm-open." >&2
+  fi
   exit 1
 fi
 

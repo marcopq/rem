@@ -11,7 +11,21 @@ if len(sys.argv) > 2:
     print("Usage: rem-vm-screenshot [output.png]", file=sys.stderr)
     sys.exit(2)
 
-sock_path = os.path.join(os.environ["XDG_RUNTIME_DIR"], "vm.sock")
+if len(sys.argv) == 2:
+    if not sys.argv[1] or sys.argv[1].endswith(os.sep):
+        print("rem-vm-screenshot: output path must be a file, not a directory.", file=sys.stderr)
+        sys.exit(2)
+    out_path = os.path.abspath(sys.argv[1])
+    if os.path.isdir(out_path):
+        print(f"rem-vm-screenshot: {out_path} is a directory.", file=sys.stderr)
+        sys.exit(2)
+else:
+    cache = os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache")
+    now = datetime.datetime.now()
+    name = f"screenshot-{now.strftime('%Y%m%d-%H%M%S')}-{now.microsecond // 1000:03d}.png"
+    out_path = os.path.join(cache, "rem-vm", name)
+
+sock_path = os.path.join(os.environ["XDG_RUNTIME_DIR"], "agent-vm", "vm.sock")
 try:
     s = socket.socket(socket.AF_UNIX)
     s.connect(sock_path)
@@ -30,19 +44,18 @@ if status != "ok" or not data:
     print(f"rem-vm-screenshot: {msg}", file=sys.stderr)
     sys.exit(1)
 
-if len(sys.argv) == 2:
-    out_path = os.path.abspath(sys.argv[1])
-else:
-    cache = os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache")
-    now = datetime.datetime.now()
-    name = f"screenshot-{now.strftime('%Y%m%d-%H%M%S')}-{now.microsecond // 1000:03d}.png"
-    out_path = os.path.join(cache, "rem-vm", name)
-
 out_dir = os.path.dirname(out_path)
 os.makedirs(out_dir, exist_ok=True)
 fd, tmp = tempfile.mkstemp(dir=out_dir, suffix=".tmp")
-with os.fdopen(fd, "wb") as f:
-    f.write(data)
-os.chmod(tmp, 0o644)
-os.replace(tmp, out_path)
+try:
+    with os.fdopen(fd, "wb") as f:
+        f.write(data)
+    os.chmod(tmp, 0o644)
+    os.replace(tmp, out_path)
+except Exception:
+    try:
+        os.unlink(tmp)
+    except OSError:
+        pass
+    raise
 print(out_path)
