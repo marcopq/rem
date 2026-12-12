@@ -88,6 +88,8 @@ in
         diskSize = lib.mkDefault 16384;
         # Display backend is chosen at runtime by rem-vm-open (window) vs rem-vm-start (headless).
         qemu.options = [ "-vga none" ];
+        # Avoid negative dentry caching hiding newly built /nix/store paths during rem-vm-apply.
+        sharedDirectories.nix-store.cache = lib.mkForce "auto";
         forwardPorts = [
           {
             from = "host";

@@ -95,3 +95,28 @@ if rem-vm-screenshot "$PWD/err.png" 2>/dev/null; then
 fi
 
 wait "$server_pid"
+
+# 3. rem-vm-run must reject unsafe REM_VM_USER values (e.g. ssh option injection).
+: >"$state_dir/key"
+if REM_VM_USER=-oProxyCommand=evil rem-vm-run true 2>/dev/null; then
+  echo "FAIL: rem-vm-run accepted unsafe REM_VM_USER" >&2
+  exit 1
+fi
+
+# 4. rem-vm-apply must prefer an earlier rem-vm-run on PATH (e.g. agent-sandbox.inside) over its
+# bundled host fallback.
+mkdir -p "$PWD/override-bin" "$PWD/fake-repo"
+cat >"$PWD/override-bin/rem-vm-run" <<EOF
+#!/bin/sh
+echo "\$REM_VM_USER \$*" >"$PWD/override-called.txt"
+exit 1
+EOF
+chmod +x "$PWD/override-bin/rem-vm-run"
+if NH_FLAKE="$PWD/fake-repo" PATH="$PWD/override-bin:$PATH" REM_VM_USER=marco rem-vm-apply 2>/dev/null; then
+  echo "FAIL: rem-vm-apply succeeded when mock rem-vm-run failed" >&2
+  exit 1
+fi
+if [ ! -f "$PWD/override-called.txt" ] || [ "$(cat "$PWD/override-called.txt")" != "root true" ]; then
+  echo "FAIL: rem-vm-apply did not prefer PATH rem-vm-run with REM_VM_USER=root" >&2
+  exit 1
+fi

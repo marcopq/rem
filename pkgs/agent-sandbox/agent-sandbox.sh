@@ -163,6 +163,7 @@ args+=(
   --ro-bind-try "$R/pulse" "$R/pulse"
   --ro-bind "$bus" "$R/bus"
   --ro-bind "$shot" "$R/screenshot.sock"
+  --ro-bind-try "$R/agent-vm.sock" "$R/vm.sock"
 )
 if [ -n "$hypr_pid" ]; then
   args+=(

@@ -71,12 +71,18 @@ let
     - The only other real user files are `~/.config` (read-only). The user sends you files as
       attachments in T3; files you leave in your `$HOME` the user can open from the host (tell
       them the path).
-    - There is no root and `$HOME` is private: `sudo`, `rem-switch` and `nh` switches cannot work
-      here. Don't try them.
+    - There is no root and `$HOME` is private: `sudo`, `rem-switch`, `rem-switch-boot`,
+      `rem-switch-home`, `rem-update` and `nh` switches cannot work here. Don't try them.
     - Links you open (`xdg-open`) open in the user's browser outside the sandbox.
     - `screenshot [all|<monitor>]` takes a screenshot of the user's screen and prints where it
       saved it (`~/tmp/…`); the user gets a notification each time. Take one only when you need
       to see the screen. Screenshots older than a day are deleted when you take a new one.
+    - Testing system changes in a VM: `rem-vm-start` boots a headless VM on the host from the
+      user's current trusted config (the user gets a notification), then `rem-vm-apply` builds
+      your `~/nixos-config` (and `~/rem`) and switches the running VM live (`os/` and `home/`
+      changes, except kernel/boot/`os/vm.nix` changes). Use `rem-vm-run [cmd...]` to run commands
+      inside the VM, `rem-vm-screenshot [path]` to capture its screen, and always run
+      `rem-vm-stop` when done. `rem-vm-open` is not available inside the sandbox.
     - `hyprctl` is read-only here: queries (${
       lib.concatMapStringsSep ", " (q: "`${q}`") hyprctlQueries
     }) work; actions (`dispatch`, `keyword`, `reload`, ...) are refused. Ask the user to do those.
@@ -90,8 +96,9 @@ let
     ## Changing the NixOS configuration
 
     The distro's changes go in `~/rem` (`os/` is applied to the system, with root; `home/` with
-    Home Manager), the user's own settings in `~/nixos-config`. `rem-build` and `rem-apply` always
-    use your `~/rem`, published or not.
+    Home Manager), the user's own settings in `~/nixos-config`. When the user has a `~/rem`
+    checkout on the host, `agent-sandbox-seed` exports `REM_REPO=~/rem`, so `rem-build` and
+    `rem-vm-apply` automatically build with your `~/rem` (and `rem-apply` applies both repos).
 
     1. Start with `git pull --rebase` in each repo you will change, so you work on the user's
        latest.
@@ -275,6 +282,35 @@ in
         Type = "oneshot";
         ExecStart = "${agent-sandbox}/bin/rem-apply-ui";
         TimeoutStartSec = "1h";
+      };
+    };
+
+    systemd.user.sockets.agent-vm = {
+      Unit.Description = "VM control socket for the agent sandbox";
+      Socket = {
+        ListenStream = "%t/agent-vm.sock";
+        SocketMode = "0600";
+      };
+      Install.WantedBy = [ "sockets.target" ];
+    };
+
+    systemd.user.services.agent-vm = {
+      Unit = {
+        Description = "VM control daemon for the agent sandbox";
+        Requires = [ "agent-vm.socket" ];
+        After = [ "agent-vm.socket" ];
+      };
+      Service = {
+        ExecStart = "${agent-sandbox}/bin/agent-vmd";
+        Environment = [
+          "AGENT_VMD_VM_PORT=${rem-cli.vmPort}"
+          "PATH=${
+            lib.makeBinPath [
+              rem-cli
+              pkgs.libnotify
+            ]
+          }:/run/current-system/sw/bin"
+        ];
       };
     };
   };

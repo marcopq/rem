@@ -22,7 +22,9 @@
   jq,
   libnotify,
   nix,
+  openssh,
   pkg-config,
+  python3,
   systemd,
   util-linux,
   wayland,
@@ -91,6 +93,7 @@ let
 
   hyprctlReadonly = python "hyprctl-readonly";
   screenshotd = python "agent-screenshotd";
+  vmd = python "agent-vmd";
 
   agentSandbox = script {
     name = "agent-sandbox";
@@ -164,6 +167,21 @@ let
     vars = { inherit hostRepoInside hostRemInside; };
   };
   screenshot = python "screenshot";
+  vmStart = python "rem-vm-start";
+  vmStop = python "rem-vm-stop";
+  vmScreenshot = python "rem-vm-screenshot";
+  vmRun = script {
+    name = "rem-vm-run";
+    deps = [
+      coreutils
+      openssh
+      python3
+    ];
+  };
+  vmOpen = script {
+    name = "rem-vm-open";
+    deps = [ ];
+  };
 
   inside = symlinkJoin {
     name = "agent-sandbox-inside";
@@ -179,6 +197,11 @@ let
       })
       seed
       screenshot
+      vmStart
+      vmStop
+      vmScreenshot
+      vmRun
+      vmOpen
       (script {
         name = "systemctl";
         deps = [ coreutils ];
@@ -196,7 +219,13 @@ let
     programs = [
       agentSandbox
       screenshotd
+      vmd
       seed
+      vmStart
+      vmStop
+      vmScreenshot
+      vmRun
+      vmOpen
     ];
   };
 in
@@ -208,6 +237,7 @@ symlinkJoin {
     applySwitch
     hyprctlReadonly
     screenshotd
+    vmd
   ];
   passthru = { inherit inside antigravity-hub tests; };
   meta.description = "The coding agents' bubblewrap sandbox";

@@ -198,9 +198,11 @@ let
         coreutils
         git
         jq
-        programs.vm-run
       ];
-      vars = { inherit hostName; };
+      vars = {
+        inherit hostName;
+        fallbackVmRun = "${programs.vm-run}/bin";
+      };
       repos = true;
     }
     {
@@ -240,11 +242,12 @@ symlinkJoin {
   name = "rem-cli";
   paths = lib.attrValues programs;
   passthru = {
-    inherit hostRepoInside hostRemInside;
+    inherit hostRepoInside hostRemInside vmPort;
     tests = callPackage ./tests {
       programs = [
         programs.config-sync
         programs.config-restore
+        programs.vm-apply
         programs.vm-run
         programs.vm-stop
         programs.vm-screenshot

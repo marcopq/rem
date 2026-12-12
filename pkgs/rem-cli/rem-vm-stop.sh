@@ -11,7 +11,8 @@ pid_file="$state_dir/pid"
 
 cleanup_runtime() {
   rm -f "$state_dir/disk.qcow2" "$state_dir/key" "$state_dir/key.pub" \
-    "$state_dir/pid" "$state_dir/qmp.sock" "$state_dir/result" "$state_dir/result-toplevel"
+    "$state_dir/pid" "$state_dir/qmp.sock" "$state_dir/result" "$state_dir/result-toplevel" \
+    "$state_dir/.agent-owned"
 }
 
 pid=""
@@ -39,7 +40,7 @@ if [[ ! "$pid" =~ ^[1-9][0-9]*$ ]] || ! kill -0 "$pid" 2>/dev/null; then
 fi
 
 echo ">>> Stopping VM (pid $pid)..."
-timeout 10 rem-vm-run poweroff 2>/dev/null || true
+timeout 10 rem-vm-run poweroff </dev/null >/dev/null 2>&1 || true
 
 for _ in $(seq 1 30); do
   if ! kill -0 "$pid" 2>/dev/null; then

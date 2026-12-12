@@ -19,6 +19,10 @@ if [ ! -f "$key_file" ]; then
 fi
 
 vm_user="${REM_VM_USER:-root}"
+if [[ ! "$vm_user" =~ ^[a-zA-Z0-9._-]+$ ]]; then
+  echo "rem-vm-run: invalid REM_VM_USER '$vm_user'." >&2
+  exit 2
+fi
 ssh_opts=(
   -F /dev/null
   -i "$key_file"
@@ -33,7 +37,7 @@ ssh_opts=(
 )
 
 if [ $# -eq 0 ]; then
-  exec ssh "${ssh_opts[@]}" "$vm_user@127.0.0.1"
+  exec ssh "${ssh_opts[@]}" -- "$vm_user@127.0.0.1"
 fi
 
 if [ $# -eq 1 ]; then
@@ -44,4 +48,4 @@ fi
 # Shell-agnostic transport (base64 has no quotes or backslashes, so both fish and bash login
 # shells pass it untouched to bash -c) while leaving SSH stdin intact for piped commands.
 b64=$(printf '%s' "$cmd" | base64 -w0)
-exec ssh "${ssh_opts[@]}" "$vm_user@127.0.0.1" "bash -c 'eval \"\$(printf %s $b64 | base64 -d)\"'"
+exec ssh "${ssh_opts[@]}" -- "$vm_user@127.0.0.1" "bash -c 'eval \"\$(printf %s $b64 | base64 -d)\"'"
