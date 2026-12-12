@@ -263,10 +263,12 @@ has '(^|[[:space:];&|])rm[[:space:]]+(-[[:alnum:]-]*[[:space:]]+)*(/|~|\$HOME|/h
   block "rm on a top-level path"
 has 'btrfs[[:space:]]+(subvolume|subvol|sub)[[:space:]]+(delete|del)|btrfs[[:space:]]+(rescue|device[[:space:]]+(add|remove|delete))|btrfs[[:space:]]+check[[:space:]].*--repair' &&
   block "destructive btrfs"
-# Force, mirror or delete push, also as a combined short flag (-fu) or refspec (+main, :branch).
+# Force or mirror push (they rewrite published history), also as a combined short flag (-fu) or
+# refspec (+main). Deleting a remote ref (--delete, -d, :branch) is allowed: merged branches are
+# cleaned up that way, and GitHub refuses to delete the default branch.
 # Only the push's own arguments count: up to the next ;, & or |, not a later command's options.
-has 'git([[:space:]]+-[cC][[:space:]]+[^[:space:]]+)*[[:space:]]+push([[:space:]][^;&|]*)?[[:space:]](--force|--force-with-lease|--mirror|--delete|-[[:alnum:]]*[fd][[:alnum:]]*)([^[:alnum:]_-]|$)|git[[:space:]][^;&|]*push[[:space:]][^;&|]*[[:space:]][+:][^[:space:]]' &&
-  block "force or delete push"
+has 'git([[:space:]]+-[cC][[:space:]]+[^[:space:]]+)*[[:space:]]+push([[:space:]][^;&|]*)?[[:space:]](--force|--force-with-lease|--mirror|-[[:alnum:]]*f[[:alnum:]]*)([^[:alnum:]_-]|$)|git[[:space:]][^;&|]*push[[:space:]][^;&|]*[[:space:]][+][^[:space:]]' &&
+  block "force push"
 has 'gh[[:space:]]+(repo[[:space:]]+(delete|archive|rename)|api[[:space:]].*(-X|--method)[[:space:]=]*DELETE|auth[[:space:]]+(token|logout))' &&
   block "dangerous gh command"
 has 'gh[[:space:]]+auth[[:space:]]+status([[:space:]].*)?[[:space:]](--show-token|-[[:alpha:]]*t)' &&
