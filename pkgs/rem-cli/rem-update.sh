@@ -2,9 +2,9 @@
 # rem changed in the defaults of the desktop files the user keeps own copies of, build, apply and
 # commit flake.lock.
 # Usage: rem-update
-# Applies with rem-switch (the system asks for the password, then the home config). If the build
-# fails, or it stops before the system is applied (password cancelled, Ctrl-C, the window closed),
-# flake.lock is put back. Never changes the user's copies (user/config/). The repo is $NH_FLAKE,
+# Applies with rem-switch-boot: the new system runs from the next boot (it asks for the password),
+# the home config now. If the build fails, or it stops before the system is set for the next boot
+# (password cancelled, Ctrl-C, the window closed), flake.lock is put back. Never changes the user's copies (user/config/). The repo is $NH_FLAKE,
 # default ~/nixos-config. Set by default.nix: $hostName, $user.
 if [ $# != 0 ]; then
   echo "Usage: rem-update" >&2
@@ -33,11 +33,13 @@ rem_path() {
   nix eval --raw --impure --expr "(builtins.getFlake \"git+file://$PWD\").inputs.rem.outPath"
 }
 
-# From here on, a failure or interruption puts flake.lock back, unless the new system already runs:
-# then the lock that built it is kept and committed.
+# From here on, a failure or interruption puts flake.lock back, unless the new system is already set
+# for the next boot: then the lock that built it is kept and committed.
 saved=$(mktemp)
 cp flake.lock "$saved"
-system=$(readlink -f /run/current-system)
+# The system the machine boots next: rem-switch-boot changes it, the running one stays until then.
+profile=/nix/var/nix/profiles/system
+system=$(readlink -f "$profile")
 applied=0
 commit() {
   local rev
@@ -48,9 +50,10 @@ commit() {
 }
 restore() {
   if [ "$applied" = 0 ]; then
-    if [ "$(readlink -f /run/current-system)" != "$system" ]; then
+    if [ "$(readlink -f "$profile")" != "$system" ]; then
       commit
-      echo "rem-update: the system was updated but the home config was not; run rem-switch-home." >&2
+      echo "rem-update: the system was set for the next boot but the home config was not applied;" \
+        "run rem-switch-home." >&2
     elif ! cmp -s "$saved" flake.lock; then
       cp --remove-destination "$saved" flake.lock && echo "rem-update: flake.lock put back as it was" >&2
     fi
@@ -76,13 +79,16 @@ if cmp -s "$saved" flake.lock; then
     state=${XDG_STATE_HOME:-$HOME/.local/state}
     if [ "$home" = "$(readlink -f "$state/home-manager/gcroots/current-home" || true)" ]; then
       echo ">>> Already up to date."
+      if [ "$system" != "$(readlink -f /run/current-system)" ]; then
+        echo ">>> Reboot to run the new system."
+      fi
     else
       echo ">>> Nothing new, but the home config does not run this repo yet: applying it."
       REM_REPO="" rem-switch-home
     fi
     exit 0
   fi
-  echo ">>> Nothing new, but the system does not run this repo yet: applying it."
+  echo ">>> Nothing new, but the system is not set to this repo yet: applying it."
 fi
 
 if [ "$old" != "$new" ] && [ -d user/config ]; then
@@ -108,6 +114,6 @@ fi
 # The published rem it is about to commit, never a checkout named in the environment. Built first,
 # so a failing build stops before the password prompt.
 REM_REPO="" rem-build
-REM_REPO="" rem-switch
+REM_REPO="" rem-switch-boot
 applied=1
 commit

@@ -57,14 +57,26 @@ let
       repos = true;
     }
     {
+      name = "switch-boot";
+      deps = [
+        coreutils
+        nh
+        git
+        jq
+      ];
+      vars = { inherit hostName user; };
+      repos = true;
+    }
+    {
       name = "switch-home";
       deps = [
         coreutils
         nh
         git
         jq
-        # When the system is older than the repo's, it applies it first with rem-switch.
-        programs.switch
+        # When the system is older than the repo's, it sets it for the next boot with
+        # rem-switch-boot first.
+        programs.switch-boot
       ];
       vars = { inherit hostName user; };
       repos = true;
@@ -116,9 +128,10 @@ let
         findutils
         git
         jq
-        # rem-update builds with rem-build, then applies with rem-switch (or only rem-switch-home).
+        # rem-update builds with rem-build, then applies with rem-switch-boot (or only
+        # rem-switch-home).
         programs.build
-        programs.switch
+        programs.switch-boot
         programs.switch-home
       ];
       vars = { inherit hostName user; };

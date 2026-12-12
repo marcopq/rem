@@ -18,12 +18,14 @@ the published one. To build with a rem checkout instead (changes not published y
 
 ```sh
 rem-build                 # format, check and build (rem too, with REM_REPO)
-rem-switch                # apply: the system (asks for the password), then the home config
-rem-switch-home           # apply only the home config (no password; applies the system first
-                          # when the running one is older than the repo's)
+rem-switch                # apply now: the system (asks for the password), then the home config
+rem-switch-boot           # the same, but the new system runs from the next boot: nothing
+                          # running restarts (a live switch can drop Bluetooth audio, rem#14)
+rem-switch-home           # apply only the home config (no password; sets the system for the
+                          # next boot first when it is older than the repo's)
 rem-update                # update the user's repo to the published rem, show what rem changed
-                          # in the desktop files the user keeps copies of, build, apply (asks for
-                          # the password), commit flake.lock
+                          # in the desktop files the user keeps copies of, build, apply with
+                          # rem-switch-boot (asks for the password), commit flake.lock
 rem-config-sync           # save the desktop's changed files into user/config/ (then commit)
 rem-config-restore        # put the saved copies back on the desktop
 rem-pkg-add <packages>    # install packages from nixpkgs into user/packages.json (no password)
@@ -46,8 +48,8 @@ rem-pkg-drop <packages>   # remove them again
 1. On a branch of `~/rem` started from the published rem (`git pull`), change it;
    `REM_REPO=~/rem rem-build` and `REM_REPO=~/rem rem-switch` use it as it is, committed or not.
 2. Publish: commit, `git pull --rebase` (CI may have published a new `flake.lock`) and push rem.
-3. `rem-update` in the user's repo moves its `flake.lock` to the published rem, applies it and
-   commits it.
+3. `rem-update` in the user's repo moves its `flake.lock` to the published rem, applies it (the
+   system from the next boot) and commits it.
 
 A change that needs the user's repo too is two commits, rem first: the user's repo never points
 at an unpublished rem.
